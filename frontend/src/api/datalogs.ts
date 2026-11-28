@@ -1,20 +1,16 @@
 import { apiGet, apiPostFile } from "./client";
 
-import type {
-  Datalog,
-  TelemetrySample,
-  TelemetryMetrics,
-} from "../types/datalog";
+import type { Datalog } from "../types/datalog";
 
-export function getDatalogs(
-  signal?: AbortSignal
-): Promise<Datalog[]> {
+import type { TelemetrySample, TelemetryMetrics } from "../types/telemetry";
+
+export function getDatalogs(signal?: AbortSignal): Promise<Datalog[]> {
   return apiGet<Datalog[]>("/logs", signal);
 }
 
 export function getDatalogById(
   id: number,
-  signal?: AbortSignal
+  signal?: AbortSignal,
 ): Promise<Datalog> {
   return apiGet<Datalog>(`/logs/${id}`, signal);
 }
@@ -23,7 +19,7 @@ export function getDatalogTelemetry(
   id: number,
   limit = 100,
   offset = 0,
-  signal?: AbortSignal
+  signal?: AbortSignal,
 ): Promise<TelemetrySample[]> {
   const params = new URLSearchParams({
     limit: String(limit),
@@ -32,28 +28,20 @@ export function getDatalogTelemetry(
 
   return apiGet<TelemetrySample[]>(
     `/logs/${id}/telemetry?${params.toString()}`,
-    signal
+    signal,
   );
 }
 
 export function getDatalogMetrics(
   id: number,
-  signal?: AbortSignal
+  signal?: AbortSignal,
 ): Promise<TelemetryMetrics> {
-  return apiGet<TelemetryMetrics>(
-    `/logs/${id}/metrics`,
-    signal
-  );
+  return apiGet<TelemetryMetrics>(`/logs/${id}/metrics`, signal);
 }
-
 
 export function uploadDatalog(
   file: File,
-  signal?: AbortSignal
+  signal?: AbortSignal,
 ): Promise<Datalog> {
-  return apiPostFile<Datalog>(
-    "/logs/upload",
-    file,
-    signal
-  );
+  return apiPostFile<Datalog>("/logs/upload", file, signal);
 }

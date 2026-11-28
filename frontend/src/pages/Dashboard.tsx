@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 
 import { useDatalogs } from "../hooks/useDatalogs";
 import { useUploadDatalog } from "../hooks/useUploadDatalog";
+import { useTelemetry } from "../hooks/useTelemetry";
 
 export default function Dashboard() {
   const { datalogs, loading, error, refresh } = useDatalogs();
@@ -10,6 +11,18 @@ export default function Dashboard() {
 
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [uploadSuccess, setUploadSuccess] = useState(false);
+  const [selectedDatalogId, setSelectedDatalogId] = useState<number | null>(
+    null,
+  );
+
+  const {
+    telemetry,
+    loading: telemetryLoading,
+    error: telemetryError,
+  } = useTelemetry(selectedDatalogId);
+
+  const selectedDatalog =
+    datalogs.find((datalog) => datalog.id === selectedDatalogId) ?? null;
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -30,7 +43,7 @@ export default function Dashboard() {
       if (fileInputRef.current) {
         fileInputRef.current.value = "";
       }
-      
+
       setUploadSuccess(true);
     } catch (err) {
       console.error("Failed to upload datalog:", err);
@@ -46,7 +59,7 @@ export default function Dashboard() {
 
         <form onSubmit={handleUpload}>
           <input
-          ref={fileInputRef}
+            ref={fileInputRef}
             type="file"
             accept=".csv,text/csv"
             onChange={(event) => {
@@ -65,6 +78,43 @@ export default function Dashboard() {
       </section>
 
       <section>
+        <h2>Selected Datalog</h2>
+
+        {selectedDatalog ? (
+          <div>
+            <p>Filename: {selectedDatalog.filename}</p>
+            <p>Vehicle: {selectedDatalog.vehicle ?? "Unknown vehicle"}</p>
+            <p>Ready for telemetry analysis.</p>
+          </div>
+        ) : (
+          <p>Select a datalog to view its details.</p>
+        )}
+      </section>
+
+      <h3>Telemetry Data</h3>
+
+      {telemetryLoading ? (
+        <p>Loading telemetry data...</p>
+      ) : telemetryError ? (
+        <p role="alert">Error: {telemetryError}</p>
+      ) : telemetry.length === 0 ? (
+        <p>No telemetry samples available.</p>
+      ) : (
+        <div>
+          <p>Loaded samples: {telemetry.length}</p>
+
+          <h4>Sample Data:</h4>
+          <ul>
+            <li>Timestamp: {telemetry[0].timestamp}</li>
+            <li>RPM: {telemetry[0].rpm ?? "N/A"}</li>
+            <li>Boost: {telemetry[0].boost ?? "N/A"}</li>
+            <li>AFR: {telemetry[0].afr ?? "N/A"}</li>
+            <li>Oil Temperature: {telemetry[0].oil_temp ?? "N/A"}</li>
+          </ul>
+        </div>
+      )}
+
+      <section>
         <h2>Datalogs</h2>
 
         {loading ? (
@@ -77,9 +127,15 @@ export default function Dashboard() {
           <ul>
             {datalogs.map((datalog) => (
               <li key={datalog.id}>
-                <strong>{datalog.filename}</strong>
-                {" - "}
-                {datalog.vehicle ?? "Unknown vehicle"}
+                <button
+                  type="button"
+                  onClick={() => setSelectedDatalogId(datalog.id)}
+                  aria-pressed={selectedDatalogId === datalog.id}
+                >
+                  <strong>{datalog.filename}</strong>
+                  {" - "}
+                  {datalog.vehicle ?? "Unknown vehicle"}
+                </button>
               </li>
             ))}
           </ul>
