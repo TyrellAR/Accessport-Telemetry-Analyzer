@@ -49,25 +49,23 @@ export function useDatalogs() {
     controllerRef.current = controller;
 
     getDatalogs(controller.signal)
-    .then((data) => {
-      if(!controller.signal.aborted){
-        setDatalogs(data);
-      }
-    })
-    .catch((err: unknown) => {
-      if (!controller.signal.aborted) {
-        setError(
-          err instanceof Error
-          ? err.message
-          : "Failed to load datalogs"
-        );
-      }
-    })
-    .finally(() => {
-      if (!controller.signal.aborted) {
-        setLoading(false);
-      }
-    });
+      .then((data) => {
+        if (!controller.signal.aborted) {
+          setDatalogs(data);
+        }
+      })
+      .catch((err: unknown) => {
+        if (!controller.signal.aborted) {
+          setError(
+            err instanceof Error ? err.message : "Failed to load datalogs",
+          );
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      });
     return () => {
       controller.abort();
     };

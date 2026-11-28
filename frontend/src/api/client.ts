@@ -1,78 +1,72 @@
-const API_BASE_URL = 
-    import.meta.env.VITE_API_BASE_URL ?? "/api";
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "/api";
 
 export class ApiError extends Error {
-    public readonly status: number;
+  public readonly status: number;
 
-    constructor(status: number, message: string) {
-        super(message)
-        
-        this.name = "ApiError";
-        this.status = status;
-    }
-} 
+  constructor(status: number, message: string) {
+    super(message);
+
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
 
 export async function apiGet<T>(
-    endpoint: string,
-    signal?: AbortSignal 
-
+  endpoint: string,
+  signal?: AbortSignal,
 ): Promise<T> {
-    const response = await fetch(
-        `${API_BASE_URL}${endpoint}`,
-         { signal }
+  const response = await fetch(`${API_BASE_URL}${endpoint}`, { signal });
+
+  if (!response.ok) {
+    throw new ApiError(
+      response.status,
+      `API request failed: ${response.status}`,
     );
+  }
 
-    if (!response.ok) {
-        throw new ApiError(
-            response.status,
-            `API request failed: ${response.status}`
-        );
-    }
-
-    return (await response.json()) as T;
+  return (await response.json()) as T;
 }
 
 export async function apiPostFile<T>(
-    endpoint: string,
-    file: File,
-    signal?: AbortSignal
+  endpoint: string,
+  file: File,
+  signal?: AbortSignal,
 ): Promise<T> {
-    const formData = new FormData();
+  const formData = new FormData();
 
-    formData.append("file", file);
+  formData.append("file", file);
 
-    const response = await fetch(
-        `${API_BASE_URL}${endpoint}`,{
-            method: "POST",
-            body: formData,
-            signal,
-        }
-    );
+  const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+    method: "POST",
+    body: formData,
+    signal,
+  });
 
-    if (!response.ok) {
-        let message = `File upload failed: ${response.status}`;
+  if (!response.ok) {
+    let message = `File upload failed: ${response.status}`;
 
-        try {
-            const body: unknown = await response.json();
+    try {
+      const body: unknown = await response.json();
 
-            if (
-                typeof body === "object" &&
-                body !== null &&
-                "detail" in body &&
-                typeof body.detail === "string"
-            ) {
-                message = body.detail;
-            }
-        } catch {
-            // keep the fallback message if the response is not valid JSON
-        }
-
-        if (response.status === 502 || response.status === 503) {
-            message = "The server is temporarily unavailable. Please try again later.";
-        }
-
-        throw new ApiError(response.status, message);
+      if (
+        typeof body === "object" &&
+        body !== null &&
+        "detail" in body &&
+        typeof body.detail === "string"
+      ) {
+        message = body.detail;
+      }
+    } catch {
+      // keep the fallback message if the response is not valid JSON
     }
 
-    return (await response.json()) as T;
+    if (response.status === 502 || response.status === 503) {
+      message =
+        "The server is temporarily unavailable. Please try again later.";
+    }
+
+    throw new ApiError(response.status, message);
+  }
+
+  return (await response.json()) as T;
 }
