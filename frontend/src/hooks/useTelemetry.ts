@@ -3,14 +3,39 @@ import { useEffect, useState } from "react";
 import { getDatalogTelemetry } from "../api/datalogs";
 import type { TelemetrySample } from "../types/telemetry";
 
-export function useTelemetry(datalogId: number | null) {
-  const [result, setResult] = useState<{
-    datalogId: number;
-    samples: TelemetrySample[];
-  } | null>(null);
+type TelemetryState =
+  | {
+      status: "idle";
+    }
+  | {
+      status: "loading";
+      datalogId: number;
+    }
+  | {
+      status: "success";
+      datalogId: number;
+      samples: TelemetrySample[];
+    }
+  | {
+      status: "error";
+      datalogId: number;
+      message: string;
+    };
 
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+export function useTelemetry(datalogId: number | null) {
+  const [state, setState] = useState<TelemetryState>({
+    status: "idle",
+  });
+
+  const stateDatalogId = state.status === "idle" ? null : state.datalogId;
+
+  if (stateDatalogId !== datalogId) {
+    setState(
+      datalogId === null
+        ? { status: "idle" }
+        : { status: "loading", datalogId },
+    );
+  }
 
   useEffect(() => {
     if (datalogId === null) {
@@ -21,9 +46,6 @@ export function useTelemetry(datalogId: number | null) {
     const controller = new AbortController();
 
     async function fetchTelemetry() {
-      setLoading(true);
-      setError(null);
-
       try {
         const data = await getDatalogTelemetry(
           selectedId,
@@ -33,20 +55,20 @@ export function useTelemetry(datalogId: number | null) {
         );
 
         if (!controller.signal.aborted) {
-          setResult({
+          setState({
+            status: "success",
             datalogId: selectedId,
             samples: data,
           });
         }
       } catch (err) {
         if (!controller.signal.aborted) {
-          setError(
-            err instanceof Error ? err.message : "Failed to load telemetry",
-          );
-        }
-      } finally {
-        if (!controller.signal.aborted) {
-          setLoading(false);
+          setState({
+            status: "error",
+            datalogId: selectedId,
+            message:
+              err instanceof Error ? err.message : "Failed to load telemetry",
+          });
         }
       }
     }
@@ -58,7 +80,17 @@ export function useTelemetry(datalogId: number | null) {
     };
   }, [datalogId]);
 
-  const telemetry = result?.datalogId === datalogId ? result.samples : [];
+  const isCurrentDatalog =
+    state.status !== "idle" && state.datalogId === datalogId;
+
+  const telemetry =
+    isCurrentDatalog && state.status === "success" ? state.samples : [];
+
+  const loading =
+    datalogId !== null && (!isCurrentDatalog || state.status === "loading");
+
+  const error =
+    isCurrentDatalog && state.status === "error" ? state.message : null;
 
   return { telemetry, loading, error };
 }
