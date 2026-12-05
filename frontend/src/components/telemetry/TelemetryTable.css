@@ -1,0 +1,161 @@
+/* Telemetry component layout */
+
+.telemetry-table {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+
+  min-width: 0;
+}
+
+/* Component header */
+
+.telemetry-table-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.telemetry-table-description {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+/* Loaded sample indicator */
+
+.telemetry-table-count {
+  padding: var(--space-2) var(--space-3);
+
+  background-color: var(--color-surface-elevated);
+  color: var(--color-text-secondary);
+
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+
+  font-size: var(--font-size-xs);
+  white-space: nowrap;
+}
+/* Telemetry data table */
+
+.telemetry-table-data {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Shared table cell styling */
+
+.telemetry-table-data th,
+.telemetry-table-data td {
+  padding: var(--space-3) var(--space-4);
+
+  text-align: right;
+  white-space: nowrap;
+
+  border-bottom: 1px solid var(--color-border);
+}
+
+/* Table column headers */
+
+.telemetry-table-data th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+
+  background-color: var(--color-surface-elevated);
+  color: var(--color-text-secondary);
+
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+}
+
+/* Telemetry measurements */
+
+.telemetry-table-data td {
+  color: var(--color-text-primary);
+}
+
+/* Remove the final row separator */
+
+.telemetry-table-data tbody tr:last-child td {
+  border-bottom: none;
+}
+
+/* Accessible table caption */
+
+.telemetry-table-caption {
+  position: absolute;
+
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+
+  border: 0;
+}
+
+/* Scrollable telemetry viewport */
+
+.telemetry-table-scroll {
+  position: relative;
+
+  width: 100%;
+  min-width: 0;
+  max-height: 480px;
+
+  overflow: auto;
+
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+/* Keyboard focus indicator */
+
+.telemetry-table-scroll:focus-visible {
+  outline: 2px solid var(--color-rpm);
+  outline-offset: 2px;
+}
+/* Metric-specific colors */
+
+.telemetry-table-data .telemetry-value-time {
+  color: var(--color-text-secondary);
+}
+
+.telemetry-table-data .telemetry-value-rpm {
+  color: var(--color-rpm);
+}
+
+.telemetry-table-data .telemetry-value-boost {
+  color: var(--color-boost);
+}
+
+.telemetry-table-data .telemetry-value-afr {
+  color: var(--color-afr);
+}
+
+.telemetry-table-data .telemetry-value-temperature {
+  color: var(--color-temperature);
+}
+
+/* Alternating row backgrounds */
+
+.telemetry-table-data tbody tr:nth-child(even) {
+  background-color: color-mix(
+    in srgb,
+    var(--color-surface) 60%,
+    var(--color-surface-elevated) 40%
+  );
+}
+/* Row interaction states */
+
+.telemetry-table-data tbody tr:hover {
+  background-color: var(--color-surface-elevated);
+}

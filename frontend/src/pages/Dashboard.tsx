@@ -3,6 +3,9 @@ import { useRef, useState } from "react";
 import { useDatalogs } from "../hooks/useDatalogs";
 import { useUploadDatalog } from "../hooks/useUploadDatalog";
 import { useTelemetry } from "../hooks/useTelemetry";
+import { TelemetryTable } from "../components/telemetry/TelemetryTable";
+
+import "./Dashboard.css";
 
 export default function Dashboard() {
   const { datalogs, loading, error, refresh } = useDatalogs();
@@ -51,96 +54,96 @@ export default function Dashboard() {
   } // Closes handleUpload
 
   return (
-    <main>
-      <h1>Accessport Telemetry Analyzer</h1>
+    <main className="dashboard-layout">
+      {/* Datalog sidebar */}
+      <aside className="dashboard-sidebar">
+        <section className="dashboard-panel">
+          <h2>Datalogs</h2>
 
-      <section>
-        <h2>Upload Datalog</h2>
+          {loading ? (
+            <p>Loading datalogs...</p>
+          ) : error ? (
+            <p role="alert">Error: {error}</p>
+          ) : datalogs.length === 0 ? (
+            <p>No datalogs uploaded yet.</p>
+          ) : (
+            <ul className="datalog-list">
+              {datalogs.map((datalog) => (
+                <li key={datalog.id}>
+                  <button
+                    className="datalog-button"
+                    type="button"
+                    onClick={() => setSelectedDatalogId(datalog.id)}
+                    aria-pressed={selectedDatalogId === datalog.id}
+                  >
+                    <strong>{datalog.filename}</strong>
 
-        <form onSubmit={handleUpload}>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".csv,text/csv"
-            onChange={(event) => {
-              setSelectedFile(event.target.files?.[0] ?? null);
-              setUploadSuccess(false);
-            }}
-          />
+                    <span className="datalog-vehicle">
+                      {datalog.vehicle ?? "Unknown vehicle"}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </aside>
 
-          <button type="submit" disabled={!selectedFile || uploading}>
-            {uploading ? "Uploading..." : "Upload CSV"}
-          </button>
-        </form>
-        {uploadError && <p role="alert">Upload error: {uploadError}</p>}
+      {/* Main dashboard content */}
+      <div className="dashboard-content">
+        {/* Upload Datalog */}
 
-        {uploadSuccess && <p role="status">Datalog uploaded successfully.</p>}
-      </section>
+        <section className="dashboard-panel">
+          <h2>Upload Datalog</h2>
 
-      <section>
-        <h2>Selected Datalog</h2>
+          <form className="upload-form" onSubmit={handleUpload}>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".csv,text/csv"
+              onChange={(event) => {
+                setSelectedFile(event.target.files?.[0] ?? null);
+                setUploadSuccess(false);
+              }}
+            />
 
-        {selectedDatalog ? (
-          <div>
-            <p>Filename: {selectedDatalog.filename}</p>
-            <p>Vehicle: {selectedDatalog.vehicle ?? "Unknown vehicle"}</p>
-            <p>Ready for telemetry analysis.</p>
-          </div>
-        ) : (
-          <p>Select a datalog to view its details.</p>
-        )}
-      </section>
+            <button type="submit" disabled={!selectedFile || uploading}>
+              {uploading ? "Uploading..." : "Upload CSV"}
+            </button>
+          </form>
+          {uploadError && <p role="alert">Upload error: {uploadError}</p>}
 
-      <h3>Telemetry Data</h3>
+          {uploadSuccess && <p role="status">Datalog uploaded successfully.</p>}
+        </section>
 
-      {telemetryLoading ? (
-        <p>Loading telemetry data...</p>
-      ) : telemetryError ? (
-        <p role="alert">Error: {telemetryError}</p>
-      ) : telemetry.length === 0 ? (
-        <p>No telemetry samples available.</p>
-      ) : (
-        <div>
-          <p>Loaded samples: {telemetry.length}</p>
+        {/* Selected Datalog */}
+        <section className="dashboard-panel">
+          <h2>Selected Datalog</h2>
 
-          <h4>Sample Data:</h4>
-          <ul>
-            <li>Timestamp: {telemetry[0].timestamp}</li>
-            <li>RPM: {telemetry[0].rpm ?? "N/A"}</li>
-            <li>Boost: {telemetry[0].boost ?? "N/A"}</li>
-            <li>AFR: {telemetry[0].afr ?? "N/A"}</li>
-            <li>Oil Temperature: {telemetry[0].oil_temp ?? "N/A"}</li>
-          </ul>
+          {selectedDatalog ? (
+            <div>
+              <p>Filename: {selectedDatalog.filename}</p>
+              <p>Vehicle: {selectedDatalog.vehicle ?? "Unknown vehicle"}</p>
+              <p>Ready for telemetry analysis.</p>
+            </div>
+          ) : (
+            <p>Select a datalog to view its details.</p>
+          )}
+        </section>
+
+        {/* Telemetry presentation */}
+        <div className="dashboard-panel">
+          {selectedDatalogId === null ? (
+            <p>Select a datalog to view telemetry.</p>
+          ) : telemetryLoading ? (
+            <p role="status">Loading telemetry data...</p>
+          ) : telemetryError ? (
+            <p role="alert">Error: {telemetryError}</p>
+          ) : (
+            <TelemetryTable samples={telemetry} />
+          )}
         </div>
-      )}
-
-      <section>
-        <h2>Datalogs</h2>
-
-        {loading ? (
-          <p>Loading datalogs...</p>
-        ) : error ? (
-          <p role="alert">Error: {error}</p>
-        ) : datalogs.length === 0 ? (
-          <p>No datalogs uploaded yet.</p>
-        ) : (
-          <ul>
-            {datalogs.map((datalog) => (
-              <li key={datalog.id}>
-                <button
-                  type="button"
-                  onClick={() => setSelectedDatalogId(datalog.id)}
-                  aria-pressed={selectedDatalogId === datalog.id}
-                >
-                  <strong>{datalog.filename}</strong>
-                  {" - "}
-                  {datalog.vehicle ?? "Unknown vehicle"}
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      </div>
     </main>
   );
 }

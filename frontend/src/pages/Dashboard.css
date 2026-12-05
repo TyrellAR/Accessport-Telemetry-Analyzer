@@ -1,0 +1,116 @@
+/* Dashboard workspace */
+
+.dashboard-layout {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-6);
+
+  padding: var(--space-6);
+  width: 100%;
+}
+
+/* Datalog sidebar */
+
+.dashboard-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+
+  min-width: 0;
+}
+
+/* Main dashboard content */
+
+.dashboard-content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+
+  min-width: 0;
+}
+
+/* Reusable dashboard panels */
+
+.dashboard-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+
+  min-width: 0;
+  padding: var(--space-5);
+
+  background-color: var(--color-surface);
+
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+/* Datalog selection */
+
+.datalog-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.datalog-button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+
+  width: 100%;
+  padding: var(--space-3);
+
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.datalog-vehicle {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-normal);
+}
+
+/* Datalog upload */
+
+.upload-form {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.upload-form input[type="file"] {
+  flex: 1 1 240px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.upload-form button[type="submit"] {
+  flex-shrink: 0;
+}
+
+/* Responsive dashboard layout */
+
+@media (max-width: 768px) {
+  .dashboard-layout {
+    grid-template-columns: minmax(0, 1fr);
+
+    gap: var(--space-4);
+    padding: var(--space-4);
+  }
+
+  .dashboard-content {
+    gap: var(--space-4);
+  }
+
+  .dashboard-panel {
+    padding: var(--space-4);
+  }
+}
