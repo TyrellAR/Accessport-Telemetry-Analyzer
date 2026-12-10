@@ -154,19 +154,27 @@ def test_get_datalog_telemetry(test_db):
 
             data = response.json()
 
-            assert len(data) == 2
+            # Validate pagination metadata.
+            assert data["total"] == 2
+            assert data["limit"] == 100
+            assert data["offset"] == 0
 
-            assert data[0]["timestamp"] == 1.0
-            assert data[0]["rpm"] == 2500
-            assert data[0]["speed"] == 30
-            assert data[0]["coolant_temp"] == 190
-            assert data[0]["boost"] == 12.5
+            # Extract the telemetry samples.
+            samples = data["samples"]
 
-            assert data[1]["timestamp"] == 2.0
-            assert data[1]["rpm"] == 3000
-            assert data[1]["speed"] == 35
-            assert data[1]["coolant_temp"] == 191
-            assert data[1]["boost"] == 14.0
+            assert len(samples) == 2
+
+            assert samples[0]["timestamp"] == 1.0
+            assert samples[0]["rpm"] == 2500
+            assert samples[0]["speed"] == 30
+            assert samples[0]["coolant_temp"] == 190
+            assert samples[0]["boost"] == 12.5
+
+            assert samples[1]["timestamp"] == 2.0
+            assert samples[1]["rpm"] == 3000
+            assert samples[1]["speed"] == 35
+            assert samples[1]["coolant_temp"] == 191
+            assert samples[1]["boost"] == 14.0  
 
     finally:
         app.dependency_overrides.clear()
@@ -442,9 +450,15 @@ def test_get_datalog_telemetry_pagination(test_db):
 
             data = response.json()
 
-            assert len(data) == 2
-            assert data[0]["timestamp"] == 3.0
-            assert data[1]["timestamp"] == 4.0
+            assert data["total"] == 20
+            assert data["limit"] == 2
+            assert data["offset"] == 2
+
+            samples = data["samples"]
+
+            assert len(samples) == 2
+            assert samples[0]["timestamp"] == 3.0
+            assert samples[1]["timestamp"] == 4.0
 
     finally: 
         app.dependency_overrides.clear()
@@ -590,7 +604,274 @@ def test_get_datalog_telemetry_offset_beyond_records(test_db):
 
             assert response.status_code == 200
 
-            assert response.json() == []  # Expecting an empty list since the offset is beyond the available records
+            assert response.json() == {
+                "samples": [],
+                "total": 5,
+                "limit": 2,
+                "offset": 10,
+            }
+
+    finally:
+        app.dependency_overrides.clear()
+
+def test_get_datalog_telemetry_no_samples(test_db):
+    """Return an empty page for an existing datalog without samples."""
+
+    app.dependency_overrides[get_db] = override_get_db(test_db)
+
+    try:
+        datalog = DatalogModel(
+            filename="empty_telemetry_test.csv",
+            vehicle="2021 USDM WRX",
+        )
+
+        with Session(test_db) as session:
+            session.add(datalog)
+            session.commit()
+
+            datalog_id = datalog.id
+
+        with TestClient(app) as client:
+            response = client.get(
+                f"/api/logs/{datalog_id}/telemetry"
+            )
+
+            assert response.status_code == 200
+
+            assert response.json() == {
+                "samples": [],
+                "total": 0,
+                "limit": 100,
+                "offset": 0,
+            }
+
+    finally:
+        app.dependency_overrides.clear()
+
+@pytest.mark.parametrize(
+    "total, limit, offset, expected_timestamps",
+    [
+        (23, 10, 20, [21.0, 22.0, 23.0]),
+        (20, 10, 10, [float(i) for i in range(11, 21)]),
+        (20, 10, 20, []),
+    ],
+    ids=[
+        "partial_final_page",
+        "exact_final_page",
+        "offset_equals_total",
+    ],
+)
+def test_get_datalog_telemetry_page_boundaries(
+    test_db,
+    total,
+    limit,
+    offset,
+    expected_timestamps,
+):
+    """Verify pagination behavior at dataset boundaries."""
+
+    app.dependency_overrides[get_db] = override_get_db(test_db)
+
+    try:
+        datalog = DatalogModel(
+            filename="pagination_boundary_test.csv",
+            vehicle="2021 USDM WRX",
+        )
+
+        samples = [
+            TelemetrySampleModel(
+                timestamp=float(i),
+                rpm=2000 + i * 100,
+                datalog=datalog,
+            )
+            for i in range(1, total + 1)
+        ]
+
+        with Session(test_db) as session:
+            session.add(datalog)
+            session.add_all(samples)
+            session.commit()
+
+            datalog_id = datalog.id
+
+        with TestClient(app) as client:
+            response = client.get(
+                f"/api/logs/{datalog_id}/telemetry",
+                params={
+                    "limit": limit,
+                    "offset": offset,
+                },
+            )
+
+            assert response.status_code == 200
+
+            data = response.json()
+
+            assert data["total"] == total
+            assert data["limit"] == limit
+            assert data["offset"] == offset
+
+            assert len(data["samples"]) == len(expected_timestamps)
+
+            assert [
+                sample["timestamp"]
+                for sample in data["samples"]
+            ] == expected_timestamps
+
+    finally:
+        app.dependency_overrides.clear()
+
+def test_get_datalog_telemetry_isolated_by_datalog_id(test_db):
+    """Verify telemetry pages and totals are isolated by datalog."""
+
+    app.dependency_overrides[get_db] = override_get_db(test_db)
+
+    try:
+        datalog_a = DatalogModel(
+            filename="datalog_a.csv",
+        )
+
+        datalog_b = DatalogModel(
+            filename="datalog_b.csv",
+        )
+
+        samples_a = [
+            TelemetrySampleModel(
+                timestamp=float(i),
+                rpm=2000 + i * 100,
+                datalog=datalog_a,
+            )
+            for i in range(1, 6)
+        ]
+
+        samples_b = [
+            TelemetrySampleModel(
+                timestamp=float(i),
+                rpm=3000 + i,
+                datalog=datalog_b,
+            )
+            for i in range(101, 104)
+        ]
+
+        with Session(test_db) as session:
+            session.add_all([datalog_a, datalog_b])
+            session.add_all(samples_a + samples_b)
+            session.commit()
+
+            datalog_a_id = datalog_a.id
+            datalog_b_id = datalog_b.id
+
+        with TestClient(app) as client:
+            response_a = client.get(
+                f"/api/logs/{datalog_a_id}/telemetry",
+                params={"limit": 2, "offset": 1},
+            )
+
+            assert response_a.status_code == 200
+
+            data_a = response_a.json()
+
+            assert data_a["total"] == 5
+            assert data_a["limit"] == 2
+            assert data_a["offset"] == 1
+
+            assert [
+                sample["timestamp"]
+                for sample in data_a["samples"]
+            ] == [2.0, 3.0]
+
+            response_b = client.get(
+                f"/api/logs/{datalog_b_id}/telemetry"
+            )
+
+            assert response_b.status_code == 200
+
+            data_b = response_b.json()
+
+            assert data_b["total"] == 3
+            assert data_b["limit"] == 100
+            assert data_b["offset"] == 0
+
+            assert [
+                sample["timestamp"]
+                for sample in data_b["samples"]
+            ] == [101.0, 102.0, 103.0]
+
+    finally:
+        app.dependency_overrides.clear()
+
+def test_get_datalog_telemetry_duplicate_timestamps(test_db):
+    """Verify stable pagination when samples share timestamps."""
+
+    app.dependency_overrides[get_db] = override_get_db(test_db)
+
+    try:
+        datalog = DatalogModel(
+            filename="duplicate_timestamps_test.csv",
+        )
+
+        samples = [
+            TelemetrySampleModel(
+                timestamp=1.0,
+                rpm=2000,
+                datalog=datalog,
+            ),
+            TelemetrySampleModel(
+                timestamp=1.0,
+                rpm=2100,
+                datalog=datalog,
+            ),
+            TelemetrySampleModel(
+                timestamp=1.0,
+                rpm=2200,
+                datalog=datalog,
+            ),
+            TelemetrySampleModel(
+                timestamp=2.0,
+                rpm=2300,
+                datalog=datalog,
+            ),
+        ]
+
+        with Session(test_db) as session:
+            session.add(datalog)
+            session.add_all(samples)
+            session.commit()
+
+            datalog_id = datalog.id
+
+        with TestClient(app) as client:
+            response_page_1 = client.get(
+                f"/api/logs/{datalog_id}/telemetry",
+                params={"limit": 2, "offset": 0},
+            )
+
+            response_page_2 = client.get(
+                f"/api/logs/{datalog_id}/telemetry",
+                params={"limit": 2, "offset": 2},
+            )
+
+            assert response_page_1.status_code == 200
+            assert response_page_2.status_code == 200
+
+            page_1 = response_page_1.json()
+            page_2 = response_page_2.json()
+
+            assert page_1["total"] == 4
+            assert page_2["total"] == 4
+
+            assert len(page_1["samples"]) == 2
+            assert len(page_2["samples"]) == 2
+
+            assert [
+                sample["rpm"]
+                for sample in page_1["samples"]
+            ] == [2000, 2100]
+
+            assert [
+                sample["rpm"]
+                for sample in page_2["samples"]
+            ] == [2200, 2300]
 
     finally:
         app.dependency_overrides.clear()

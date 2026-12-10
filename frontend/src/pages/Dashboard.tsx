@@ -4,8 +4,12 @@ import { useDatalogs } from "../hooks/useDatalogs";
 import { useUploadDatalog } from "../hooks/useUploadDatalog";
 import { useTelemetry } from "../hooks/useTelemetry";
 import { TelemetryTable } from "../components/telemetry/TelemetryTable";
+import { PaginationControls } from "../components/pagination/PaginationControls";
 
 import "./Dashboard.css";
+
+const DEFAULT_PAGE_SIZE = 100;
+const INITIAL_OFFSET = 0;
 
 export default function Dashboard() {
   const { datalogs, loading, error, refresh } = useDatalogs();
@@ -17,17 +21,67 @@ export default function Dashboard() {
   const [selectedDatalogId, setSelectedDatalogId] = useState<number | null>(
     null,
   );
+  const [limit, setLimit] = useState(DEFAULT_PAGE_SIZE);
+  const [offset, setOffset] = useState(INITIAL_OFFSET);
 
   const {
     telemetry,
+    total,
+    page,
     loading: telemetryLoading,
     error: telemetryError,
-  } = useTelemetry(selectedDatalogId);
+  } = useTelemetry(selectedDatalogId, limit, offset);
+
+  const isEmptyDataset = page !== null && total === 0;
+
+  const lastValidOffset =
+    total > 0 ? Math.floor((total - 1) / limit) * limit : 0;
+
+  const hasInvalidOffset = page !== null && offset > lastValidOffset;
 
   const selectedDatalog =
     datalogs.find((datalog) => datalog.id === selectedDatalogId) ?? null;
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  function handleDatalogSelect(datalogId: number) {
+    if (datalogId === selectedDatalogId) {
+      return;
+    }
+
+    setSelectedDatalogId(datalogId);
+    setOffset(INITIAL_OFFSET);
+  }
+
+  function handleOffsetChange(newOffset: number) {
+    if (
+      telemetryLoading ||
+      page === null ||
+      !Number.isInteger(newOffset) ||
+      newOffset < INITIAL_OFFSET ||
+      newOffset % limit !== 0 ||
+      newOffset > lastValidOffset ||
+      newOffset === offset
+    ) {
+      return;
+    }
+
+    setOffset(newOffset);
+  }
+
+  function handleLimitChange(newLimit: number) {
+    if (
+      !Number.isInteger(newLimit) ||
+      newLimit < 1 ||
+      newLimit > 1000 ||
+      newLimit === limit
+    ) {
+      return;
+    }
+
+    setLimit(newLimit);
+    setOffset(INITIAL_OFFSET);
+  }
 
   async function handleUpload(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -73,7 +127,8 @@ export default function Dashboard() {
                   <button
                     className="datalog-button"
                     type="button"
-                    onClick={() => setSelectedDatalogId(datalog.id)}
+                    onClick={() => handleDatalogSelect(datalog.id)}
+
                     aria-pressed={selectedDatalogId === datalog.id}
                   >
                     <strong>{datalog.filename}</strong>
@@ -135,12 +190,46 @@ export default function Dashboard() {
         <div className="dashboard-panel">
           {selectedDatalogId === null ? (
             <p>Select a datalog to view telemetry.</p>
-          ) : telemetryLoading ? (
-            <p role="status">Loading telemetry data...</p>
-          ) : telemetryError ? (
-            <p role="alert">Error: {telemetryError}</p>
           ) : (
-            <TelemetryTable samples={telemetry} />
+            <>
+              {telemetryLoading ? (
+                <p role="status">Loading telemetry data...</p>
+              ) : telemetryError ? (
+                <p role="alert">Error: {telemetryError}</p>
+              ) : hasInvalidOffset ? (
+                <div>
+                  <p role="status">
+                    The requested telemetry page is no longer available.
+                  </p>
+
+                  <button
+                    type="button"
+                    onClick={() => handleOffsetChange(lastValidOffset)}
+                  >
+                    Return to valid page
+                  </button>
+                </div>
+              ) : isEmptyDataset ? (
+                <p role="status">
+                  No telemetry samples are available for this datalog.
+                </p>
+              ) : (
+                <TelemetryTable samples={telemetry} />
+              )}
+
+              {!telemetryError &&
+                !hasInvalidOffset &&
+                (telemetryLoading || page !== null) && (
+                  <PaginationControls
+                    total={total}
+                    limit={limit}
+                    offset={offset}
+                    loading={telemetryLoading}
+                    onOffsetChange={handleOffsetChange}
+                    onLimitChange={handleLimitChange}
+                  />
+                )}
+            </>
           )}
         </div>
       </div>

@@ -1,4 +1,3 @@
-from email.policy import default
 import tempfile
 
 from fastapi import APIRouter, Depends, HTTPException, File, UploadFile, Query
@@ -6,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from backend.app.database.database import get_db
 from backend.app.database.repositories.datalog import DatalogRepository
-from backend.app.schemas.datalog import DatalogResponse, TelemetrySampleResponse
+from backend.app.schemas.datalog import DatalogResponse,TelemetryPageResponse
 from backend.app.services.ingestion.parser import ParseError
 from backend.app.services.ingestion.service import DatalogIngestionService
 from backend.app.services.ingestion.validator import ValidationError
@@ -45,17 +44,16 @@ def get_datalog(datalog_id: int, db: Session = Depends(get_db)):
     return datalog
 
 @router.get(
-        "/{datalog_id}/telemetry",
-        response_model=list[TelemetrySampleResponse],
+    "/{datalog_id}/telemetry",
+    response_model=TelemetryPageResponse,
 )
 def get_datalog_telemetry(
     datalog_id: int,
     limit: int = Query(default=100, ge=1, le=1000),
     offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
-):
-
-    """Return telemetry samples for a datalog."""
+) -> TelemetryPageResponse:
+    """Return a paginated collection of telemetry samples."""
 
     repository = DatalogRepository(db)
 
@@ -66,8 +64,18 @@ def get_datalog_telemetry(
             status_code=404,
             detail="Datalog not found",
         )
-    return repository.get_telemetry_samples(
+
+    samples = repository.get_telemetry_samples(
         datalog_id,
+        limit=limit,
+        offset=offset,
+    )
+
+    total = repository.count_telemetry_samples(datalog_id)
+
+    return TelemetryPageResponse(
+        samples=samples,
+        total=total,
         limit=limit,
         offset=offset,
     )

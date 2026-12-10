@@ -221,6 +221,172 @@ def test_get_telemetry_samples():
         assert samples[0].rpm == 2500
         assert samples[1].rpm == 3000
 
+def test_count_telemetry_samples():
+    """Verify the total number of telemetry samples for a datalog."""
+
+    engine = create_engine("sqlite:///:memory:")
+    Base.metadata.create_all(engine)
+
+    with Session(engine) as session:
+        repository = DatalogRepository(session)
+
+        datalog = DatalogModel(
+            filename="telemetry_count_test.csv",
+        )
+
+        repository.create(datalog)
+
+        repository.add_telemetry_samples(
+            [
+                TelemetrySampleModel(
+                    timestamp=0.0,
+                    rpm=1000.0,
+                    datalog=datalog,
+                ),
+                TelemetrySampleModel(
+                    timestamp=1.0,
+                    rpm=2000.0,
+                    datalog=datalog,
+                ),
+                TelemetrySampleModel(
+                    timestamp=2.0,
+                    rpm=3000.0,
+                    datalog=datalog,
+                ),
+            ]
+        )
+
+        session.flush()
+
+        count = repository.count_telemetry_samples(datalog.id)
+
+        assert count == 3
+
+def test_count_telemetry_samples_no_samples():
+    """Verify an empty datalog returns a sample count of zero."""
+
+    engine = create_engine("sqlite:///:memory:")
+    Base.metadata.create_all(engine)
+
+    with Session(engine) as session:
+        repository = DatalogRepository(session)
+
+        datalog = DatalogModel(
+            filename="empty_telemetry_test.csv",
+        )
+
+        repository.create(datalog)
+        session.flush()
+
+        count = repository.count_telemetry_samples(datalog.id)
+
+        assert count == 0
+
+def test_count_telemetry_samples_isolated_by_datalog_id():
+    """Verify sample counts are isolated by datalog ID."""
+
+    engine = create_engine("sqlite:///:memory:")
+    Base.metadata.create_all(engine)
+
+    with Session(engine) as session:
+        repository = DatalogRepository(session)
+
+        datalog_a = DatalogModel(filename="datalog_a.csv")
+        datalog_b = DatalogModel(filename="datalog_b.csv")
+
+        repository.create(datalog_a)
+        repository.create(datalog_b)
+
+        repository.add_telemetry_samples(
+            [
+                TelemetrySampleModel(
+                    timestamp=0.0,
+                    datalog=datalog_a,
+                ),
+                TelemetrySampleModel(
+                    timestamp=1.0,
+                    datalog=datalog_a,
+                ),
+                TelemetrySampleModel(
+                    timestamp=2.0,
+                    datalog=datalog_a,
+                ),
+                TelemetrySampleModel(
+                    timestamp=0.0,
+                    datalog=datalog_b,
+                ),
+                TelemetrySampleModel(
+                    timestamp=1.0,
+                    datalog=datalog_b,
+                ),
+            ]
+        )
+
+        session.flush()
+
+        count_a = repository.count_telemetry_samples(datalog_a.id)
+        count_b = repository.count_telemetry_samples(datalog_b.id)
+
+        assert count_a == 3
+        assert count_b == 2
+
+def test_count_telemetry_samples_nonexistent_datalog():
+    """Verify an unknown datalog ID returns zero."""
+
+    engine = create_engine("sqlite:///:memory:")
+    Base.metadata.create_all(engine)
+
+    with Session(engine) as session:
+        repository = DatalogRepository(session)
+
+        count = repository.count_telemetry_samples(999)
+
+        assert count == 0
+
+def test_count_telemetry_samples_independent_of_pagination():
+    """Verify pagination does not affect the total sample count."""
+
+    engine = create_engine("sqlite:///:memory:")
+    Base.metadata.create_all(engine)
+
+    with Session(engine) as session:
+        repository = DatalogRepository(session)
+
+        datalog = DatalogModel(
+            filename="pagination_test.csv",
+        )
+
+        repository.create(datalog)
+
+        repository.add_telemetry_samples(
+            [
+                TelemetrySampleModel(
+                    timestamp=float(index),
+                    datalog=datalog,
+                )
+                for index in range(10)
+            ]
+        )
+
+        session.flush()
+
+        samples = repository.get_telemetry_samples(
+            datalog.id,
+            limit=3,
+            offset=3,
+        )
+
+        total = repository.count_telemetry_samples(datalog.id)
+
+        assert len(samples) == 3
+        assert total == 10
+
+        assert [sample.timestamp for sample in samples] == [
+            3.0,
+            4.0,
+            5.0,
+        ]
+
 
 def test_get_max_boost():
     """Test retrieve the maximum boost for a given datalog."""
@@ -583,4 +749,7 @@ def test_get_telemetry_statistics_isolated_by_datalog_id():
         assert metrics_b.rpm.maximum == 3000.0
         assert metrics_b.afr.minimum == 12.0
         assert metrics_b.coolant_temp.maximum == 190.0
+
+
+
      

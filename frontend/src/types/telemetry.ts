@@ -20,6 +20,13 @@ export interface TelemetrySample {
   oil_temp: number | null;
 }
 
+export interface TelemetryPageResponse {
+  samples: TelemetrySample[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
 export interface MetricStatistics {
   minimum: number | null;
   maximum: number | null;
@@ -32,3 +39,4 @@ export interface TelemetryMetrics {
   afr: MetricStatistics;
   coolant_temp: MetricStatistics;
 }
+

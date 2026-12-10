@@ -1,73 +1,139 @@
 import { useEffect, useState } from "react";
 
 import { getDatalogTelemetry } from "../api/datalogs";
-import type { TelemetrySample } from "../types/telemetry";
+import type { TelemetryPageResponse } from "../types/telemetry";
 
+
+
+// Request identity
+type TelemetryRequest = {
+  datalogId: number;
+  limit: number;
+  offset: number;
+};
+
+// Request lifecycle state
 type TelemetryState =
   | {
       status: "idle";
     }
   | {
       status: "loading";
-      datalogId: number;
+      request: TelemetryRequest;
     }
   | {
       status: "success";
-      datalogId: number;
-      samples: TelemetrySample[];
+      request: TelemetryRequest;
+      data: TelemetryPageResponse;
     }
   | {
       status: "error";
-      datalogId: number;
+      request: TelemetryRequest;
       message: string;
     };
 
-export function useTelemetry(datalogId: number | null) {
+// Request comparison helper
+function areRequestsEqual(
+  first: TelemetryRequest | null,
+  second: TelemetryRequest | null,
+): boolean {
+  if (first === null || second === null) {
+    return first === second;
+  }
+
+  return (
+    first.datalogId === second.datalogId &&
+    first.limit === second.limit &&
+    first.offset === second.offset
+  );
+}
+
+// Custom React hook
+export function useTelemetry(
+  datalogId: number | null,
+  limit = 100,
+  offset = 0,
+) {
+  // State declaration
   const [state, setState] = useState<TelemetryState>({
     status: "idle",
   });
 
-  const stateDatalogId = state.status === "idle" ? null : state.datalogId;
+  // Construct the requested telemetry page
+  const currentRequest: TelemetryRequest | null =
+    datalogId === null
+      ? null
+      : {
+          datalogId,
+          limit,
+          offset,
+        };
 
-  if (stateDatalogId !== datalogId) {
+  // Extract the request represented by our state
+  const stateRequest = state.status === "idle" ? null : state.request;
+
+  // Synchronize state when the request changes
+  if (!areRequestsEqual(currentRequest, stateRequest)) {
     setState(
-      datalogId === null
+      currentRequest === null
         ? { status: "idle" }
-        : { status: "loading", datalogId },
+        : {
+            status: "loading",
+            request: currentRequest,
+          },
     );
   }
 
+  // Asynchronous fetching
+  // To be updated in Task 6.6.5
   useEffect(() => {
-    if (datalogId === null) {
+    if (stateRequest === null) {
       return;
     }
-
-    const selectedId = datalogId;
+    const request = stateRequest;
     const controller = new AbortController();
 
     async function fetchTelemetry() {
       try {
         const data = await getDatalogTelemetry(
-          selectedId,
-          100,
-          0,
+          request.datalogId,
+          request.limit,
+          request.offset,
           controller.signal,
         );
 
         if (!controller.signal.aborted) {
-          setState({
-            status: "success",
-            datalogId: selectedId,
-            samples: data,
+          setState((previousState) => {
+            if (
+              previousState.status !== "loading" ||
+              previousState.request !== request
+            ) {
+              return previousState;
+            }
+
+            return {
+              status: "success",
+              request,
+              data,
+            };
           });
         }
       } catch (err) {
         if (!controller.signal.aborted) {
-          setState({
-            status: "error",
-            datalogId: selectedId,
-            message:
-              err instanceof Error ? err.message : "Failed to load telemetry",
+          setState((previousState) => {
+            if (
+              previousState.status !== "loading" ||
+              previousState.request !== request
+            ) {
+              return previousState;
+            }
+
+            return {
+              status: "error",
+              request,
+              message:
+                err instanceof Error ? err.message : "Failed to load telemetry",
+            };
           });
         }
       }
@@ -78,19 +144,33 @@ export function useTelemetry(datalogId: number | null) {
     return () => {
       controller.abort();
     };
-  }, [datalogId]);
+  }, [stateRequest]);
 
-  const isCurrentDatalog =
-    state.status !== "idle" && state.datalogId === datalogId;
+  // Determine whether the stored state matches the current request
+  const isCurrentRequest =
+    currentRequest !== null && areRequestsEqual(currentRequest, stateRequest);
 
-  const telemetry =
-    isCurrentDatalog && state.status === "success" ? state.samples : [];
+  // Extract the successful response for the current request
+  const page =
+    isCurrentRequest && state.status === "success" ? state.data : null;
 
+  // Derive telemetry and pagination metadata
+  const telemetry = page?.samples ?? [];
+  const total = page?.total ?? 0;
+
+  // Derive request lifecycle indicators
   const loading =
-    datalogId !== null && (!isCurrentDatalog || state.status === "loading");
+    currentRequest !== null &&
+    (!isCurrentRequest || state.status === "loading");
 
   const error =
-    isCurrentDatalog && state.status === "error" ? state.message : null;
+    isCurrentRequest && state.status === "error" ? state.message : null;
 
-  return { telemetry, loading, error };
+  return {
+    telemetry,
+    total,
+    page,
+    loading,
+    error,
+  };
 }

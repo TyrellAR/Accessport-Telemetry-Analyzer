@@ -2,7 +2,7 @@ import { apiGet, apiPostFile } from "./client";
 
 import type { Datalog } from "../types/datalog";
 
-import type { TelemetrySample, TelemetryMetrics } from "../types/telemetry";
+import type { TelemetryPageResponse, TelemetryMetrics } from "../types/telemetry";
 
 export function getDatalogs(signal?: AbortSignal): Promise<Datalog[]> {
   return apiGet<Datalog[]>("/logs", signal);
@@ -20,13 +20,13 @@ export function getDatalogTelemetry(
   limit = 100,
   offset = 0,
   signal?: AbortSignal,
-): Promise<TelemetrySample[]> {
+): Promise<TelemetryPageResponse> {
   const params = new URLSearchParams({
     limit: String(limit),
     offset: String(offset),
   });
 
-  return apiGet<TelemetrySample[]>(
+  return apiGet<TelemetryPageResponse>(
     `/logs/${id}/telemetry?${params.toString()}`,
     signal,
   );

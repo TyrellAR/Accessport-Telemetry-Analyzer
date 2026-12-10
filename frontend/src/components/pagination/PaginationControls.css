@@ -1,0 +1,116 @@
+.pagination-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+
+  padding: 1rem 0;
+  margin-top: 1rem;
+  border-top: 1px solid rgba(128, 128, 128, 0.3);
+}
+
+.pagination-summary {
+  font-size: 0.875rem;
+  line-height: 1.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.pagination-page-size {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+
+  font-size: 0.875rem;
+}
+
+.pagination-page-size select {
+  padding: 0.25rem 0.75rem;
+
+  font: inherit;
+  color: inherit;
+  background-color: transparent;
+
+  border: 1px solid rgba(128, 128, 128, 0.4);
+  border-radius: 0.375rem;
+
+  cursor: pointer;
+}
+
+.pagination-navigation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.pagination-page-info {
+  padding: 0 0.5rem;
+
+  font-size: 0.875rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.pagination-navigation button {
+  padding: 0.25rem 0.75rem;
+  min-height: 36px;
+
+  font: inherit;
+  font-size: 0.875rem;
+
+  color: inherit;
+  background-color: transparent;
+
+  border: 1px solid rgba(128, 128, 128, 0.4);
+  border-radius: 0.375rem;
+
+  cursor: pointer;
+
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease;
+}
+
+.pagination-navigation button:hover:not(:disabled) {
+  background-color: rgba(128, 128, 128, 0.12);
+  border-color: rgba(128, 128, 128, 0.6);
+}
+
+.pagination-navigation button:disabled,
+.pagination-page-size select:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.pagination-navigation button:focus-visible,
+.pagination-page-size select:focus-visible {
+  outline: 2px solid #3db2f6;
+  outline-offset: 3px;
+}
+
+@media (max-width: 768px) {
+  .pagination-controls {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .pagination-summary {
+    text-align: center;
+  }
+
+  .pagination-page-size {
+    justify-content: center;
+  }
+
+  .pagination-navigation {
+    justify-content: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pagination-navigation button {
+    transition: none;
+  }
+}

@@ -73,6 +73,18 @@ class DatalogRepository:
         )
 
         return list(self.session.scalars(statement))
+    
+    def count_telemetry_samples(
+        self,
+        datalog_id: int,
+    ) -> int:
+        """Return the total number of telemetry samples for a datalog."""
+        statement = (
+        select(func.count(TelemetrySampleModel.id))
+        .where(TelemetrySampleModel.datalog_id == datalog_id)
+)
+
+        return self.session.execute(statement).scalar_one()
 
 
     def get_max_boost(self, datalog_id: int) -> float | None:

@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 class DatalogResponse(BaseModel):
     """API representation of a datalog"""
@@ -40,3 +40,11 @@ class TelemetrySampleResponse(BaseModel):
     maf_corrected: float | None
     load: float | None
     oil_temp: float | None
+
+class TelemetryPageResponse(BaseModel):
+    """API representation of a paginated telemetry response."""
+
+    samples: list[TelemetrySampleResponse]
+    total: int = Field(ge=0)
+    limit: int = Field(ge=1, le=1000)
+    offset: int = Field(ge=0)
