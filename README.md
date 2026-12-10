@@ -4,7 +4,7 @@ A full-stack automotive data analysis application for importing, processing, sto
 
 The project turns raw CSV datalogs into structured, queryable time-series data through a layered Python backend and a React dashboard. It emphasizes data integrity, maintainable architecture, efficient retrieval, and automated testing.
 
-> **Status — December 8, 2026:** In active development. Core backend and dashboard workflows are implemented. The latest local development milestone is Phase 5, Task 6.7: pagination controls. Some recent changes described below may not yet be pushed to this repository.
+> **Status — December 10, 2026:** In active development. Core backend and dashboard workflows are implemented. Local development has completed Phase 5, Task 6.7 (pagination controls) and reached Task 6.8.6 (dashboard integration). Recent implementation and test results describe local work that may not yet be committed to this repository.
 
 ## Features
 
@@ -18,11 +18,13 @@ The project turns raw CSV datalogs into structured, queryable time-series data t
 - Aggregate minimum, maximum, and average statistics for RPM, boost, AFR, and coolant temperature.
 - React dashboard with CSV upload, datalog selection, metadata and telemetry display.
 - Typed API client and custom hooks for asynchronous retrieval, loading and error states, and request cancellation.
-- Latest local pagination contract includes samples, total count, limit, and offset.
+- Structured pagination response includes samples, total count, limit, and offset.
+- Reusable pagination controls with first/previous/next/last navigation, page-size selection, accessible labels, loading-state disabling, and responsive styling (local).
+- Dashboard-owned pagination state and callbacks that reset the offset on datalog or page-size changes (local).
 
 ### In progress
 
-- Reusable pagination controls and dashboard integration.
+- Connecting pagination controls to the live dashboard and verifying the complete request/response workflow.
 - Verification of page boundaries, page-size changes, rapid navigation, and stale-response protection.
 - Frontend metrics cards and interactive time-series charts.
 
@@ -63,7 +65,8 @@ flowchart TD
 - **Server-side pagination:** applies limit and offset at the database layer rather than loading the entire dataset into application memory. Timestamp and record ID provide deterministic ordering.
 - **Database aggregation:** calculates summary metrics in a query scoped to the selected datalog.
 - **Typed contracts:** Pydantic schemas and TypeScript interfaces define the API response structure.
-- **Asynchronous state management:** the telemetry hook models idle, loading, success, and error states, matches requests by datalog ID and pagination parameters, and uses AbortController to cancel obsolete requests. Advanced race-condition verification remains planned.
+- **Asynchronous state management:** the telemetry hook models idle, loading, success, and error states, uses structural equality to detect parameter changes, stable request-object identity to reject obsolete responses, and `AbortController` to cancel obsolete requests. Deliberately delayed and out-of-order response tests remain planned.
+- **Controlled pagination:** the dashboard owns the selected datalog, page size, and offset; the hook retrieves the requested page, while the controls communicate navigation through callbacks. Page-size and datalog changes reset the offset without an additional synchronization effect.
 
 ## Project structure
 
@@ -187,15 +190,17 @@ Open `http://localhost:5173`. The Vite development proxy forwards API requests t
 
 ## Testing
 
-Latest reported local verification (December 6–7, 2026):
+Latest reported local verification (December 6–10, 2026):
 
 | Check | Result |
 | --- | --- |
 | Backend Pytest suite | 103 passed, 1 third-party deprecation warning |
-| TypeScript type checking | Passed |
-| ESLint | Passed |
+| TypeScript type checking | Passed at Task 6.7; full integration recheck pending |
+| ESLint | Passed at Task 6.7; full integration recheck pending |
 | Existing dashboard manual regression checks | 9 passed |
-| Latest production build | Not separately verified |
+| Pagination controls manual checks | 14 passed |
+| Production build (Task 6.7) | Passed; Vite build 219 ms, gzip JS 70.79 kB, CSS 1.94 kB |
+| Live dashboard pagination integration | Verification pending |
 | Automated frontend and end-to-end tests | Planned |
 
 Backend coverage includes parsing, metadata, validation, normalization, domain models, persistence round trips, repository operations, cascade deletion, API lifecycle, metrics, and pagination edge cases. API tests use an isolated test database.
@@ -237,8 +242,14 @@ These results describe local development verification, not a CI run or a measure
 - [x] Datalog selection and telemetry display
 - [x] Database-backed pagination and structured response contract (local)
 - [x] Pagination-aware telemetry hook refactor and existing dashboard regression checks (local)
-- [ ] Task 6.7: reusable PaginationControls component
-- [ ] Task 6.8: dashboard pagination state and integration
+- [x] Task 6.7: reusable PaginationControls component and manual verification (local)
+- [ ] Task 6.8: dashboard pagination integration (in progress)
+  - [x] 6.8.1–6.8.3: architecture review, state ownership, and navigation callbacks
+  - [x] 6.8.4: request-instance identity protection implemented; runtime race testing pending
+  - [x] 6.8.5: connect pagination state to the telemetry hook
+  - [ ] 6.8.6: connect pagination controls and run live API smoke tests (current)
+  - [ ] 6.8.7: loading, empty datasets, and invalid offset handling
+  - [ ] 6.8.8: integration verification
 - [ ] Task 6.9: pagination edge cases, cancellation and race-condition testing
 - [ ] Task 7: metrics summaries
 - [ ] Task 8: interactive charts and efficient time-series retrieval/downsampling
