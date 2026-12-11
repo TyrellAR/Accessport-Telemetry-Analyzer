@@ -5,6 +5,8 @@ import { useUploadDatalog } from "../hooks/useUploadDatalog";
 import { useTelemetry } from "../hooks/useTelemetry";
 import { TelemetryTable } from "../components/telemetry/TelemetryTable";
 import { PaginationControls } from "../components/pagination/PaginationControls";
+import { useMetrics } from "../hooks/useMetrics";
+import { TelemetryMetrics } from "../components/metrics/TelemetryMetrics";
 
 import "./Dashboard.css";
 
@@ -31,6 +33,12 @@ export default function Dashboard() {
     loading: telemetryLoading,
     error: telemetryError,
   } = useTelemetry(selectedDatalogId, limit, offset);
+
+  const {
+    metrics,
+    loading: metricsLoading,
+    error: metricsError,
+  } = useMetrics(selectedDatalogId);
 
   const isEmptyDataset = page !== null && total === 0;
 
@@ -184,6 +192,15 @@ export default function Dashboard() {
           ) : (
             <p>Select a datalog to view its details.</p>
           )}
+        </section>
+        <section className="dashboard-panel">
+          <h2>Telemetry Metrics</h2>
+
+          <TelemetryMetrics
+            metrics={metrics}
+            loading={metricsLoading}
+            error={metricsError}
+          />
         </section>
 
         {/* Telemetry presentation */}
