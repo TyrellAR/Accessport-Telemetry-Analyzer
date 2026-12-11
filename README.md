@@ -206,8 +206,8 @@ Latest reported local verification (December 6–10, 2026):
 | Production build | Passed (Task 8 reported local verification) |
 | Live dashboard pagination integration | Manual verification passed, including boundary recovery, rapid switching and network failure recovery |
 | Metrics dashboard integration | 15 implementation/build/manual checklist items reported passed |
-| Visualization integration | 21 final implementation/runtime/performance/Git checklist items reported passed |
-| Initial integrated chart build | 389 ms; JS 650.32 kB (gzip 190.67 kB), CSS 11.49 kB (gzip 2.67 kB); nonfatal chunk-size warning |
+| Visualization integration | 21 final implementation/runtime/performance/Git checklist items reported passed; implementation commit `5e44f4a` (9 files, +1,109/-5 lines) |
+| Final Task 8 chart build | 378 ms; JS 650.38 kB (gzip 190.70 kB), CSS 11.49 kB (gzip 2.67 kB); nonfatal chunk-size warning |
 | Automated frontend and end-to-end tests | Planned |
 
 Backend coverage includes parsing, metadata, validation, normalization, domain models, persistence round trips, repository operations, cascade deletion, API lifecycle, metrics, and pagination edge cases. API tests use an isolated test database.
