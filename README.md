@@ -4,7 +4,7 @@ A full-stack automotive data analysis application for importing, processing, sto
 
 The project turns raw CSV datalogs into structured, queryable time-series data through a layered Python backend and a React dashboard. It emphasizes data integrity, maintainable architecture, efficient retrieval, and automated testing.
 
-> **Status — December 10, 2026:** In active development. Core backend and dashboard workflows are implemented. Local development has completed Phase 5, Task 6.7 (pagination controls) and reached Task 6.8.6 (dashboard integration). Recent implementation and test results describe local work that may not yet be committed to this repository.
+> **Status — December 10, 2026:** Phase 5, Task 6 (server-side telemetry pagination) is complete and committed in `b33a5b6`. Frontend metrics (Task 7) are next.
 
 ## Features
 
@@ -19,13 +19,11 @@ The project turns raw CSV datalogs into structured, queryable time-series data t
 - React dashboard with CSV upload, datalog selection, metadata and telemetry display.
 - Typed API client and custom hooks for asynchronous retrieval, loading and error states, and request cancellation.
 - Structured pagination response includes samples, total count, limit, and offset.
-- Reusable pagination controls with first/previous/next/last navigation, page-size selection, accessible labels, loading-state disabling, and responsive styling (local).
-- Dashboard-owned pagination state and callbacks that reset the offset on datalog or page-size changes (local).
+- Reusable pagination controls with first/previous/next/last navigation, page-size selection, accessible labels, loading-state disabling, and responsive styling.
+- Dashboard-owned pagination state and callbacks that reset the offset on datalog or page-size changes.
 
 ### In progress
 
-- Connecting pagination controls to the live dashboard and verifying the complete request/response workflow.
-- Verification of page boundaries, page-size changes, rapid navigation, and stale-response protection.
 - Frontend metrics cards and interactive time-series charts.
 
 ## Technology stack
@@ -70,7 +68,7 @@ flowchart TD
 
 ## Project structure
 
-Key directories (including recent local development):
+Key directories:
 
 ```text
 Accessport-Telemetry-Analyzer/
@@ -126,7 +124,7 @@ GET /api/logs/42/telemetry?limit=100&offset=0
 | limit | 100 | Integer from 1 to 1000 |
 | offset | 0 | Non-negative integer |
 
-Latest locally verified response contract (illustrative, sample fields abbreviated):
+Response contract (illustrative, sample fields abbreviated):
 
 ```json
 {
@@ -139,7 +137,7 @@ Latest locally verified response contract (illustrative, sample fields abbreviat
 }
 ```
 
-The total is the number of samples in the datalog, not just the current page. An offset beyond the available records returns HTTP 200 with an empty samples array and pagination metadata. Invalid bounds return HTTP 422; a missing datalog returns HTTP 404. Older commits may still return a bare array.
+The total is the number of samples in the datalog, not just the current page. An offset beyond the available records returns HTTP 200 with an empty samples array and pagination metadata. Invalid bounds return HTTP 422; a missing datalog returns HTTP 404.
 
 ### Telemetry metrics
 
@@ -195,12 +193,12 @@ Latest reported local verification (December 6–10, 2026):
 | Check | Result |
 | --- | --- |
 | Backend Pytest suite | 103 passed, 1 third-party deprecation warning |
-| TypeScript type checking | Passed at Task 6.7; full integration recheck pending |
-| ESLint | Passed at Task 6.7; full integration recheck pending |
+| TypeScript type checking | Passed (final pagination verification) |
+| ESLint | Passed (final pagination verification) |
 | Existing dashboard manual regression checks | 9 passed |
 | Pagination controls manual checks | 14 passed |
-| Production build (Task 6.7) | Passed; Vite build 219 ms, gzip JS 70.79 kB, CSS 1.94 kB |
-| Live dashboard pagination integration | Verification pending |
+| Production build | Passed; reported Vite build 208 ms, gzip JS 71.53 kB, CSS 2.22 kB |
+| Live dashboard pagination integration | Manual verification passed, including boundary recovery, rapid switching and network failure recovery |
 | Automated frontend and end-to-end tests | Planned |
 
 Backend coverage includes parsing, metadata, validation, normalization, domain models, persistence round trips, repository operations, cascade deletion, API lifecycle, metrics, and pagination edge cases. API tests use an isolated test database.
@@ -240,18 +238,10 @@ These results describe local development verification, not a CI run or a measure
 - [x] React/TypeScript foundation and development proxy
 - [x] Typed API client, datalog listing and upload
 - [x] Datalog selection and telemetry display
-- [x] Database-backed pagination and structured response contract (local)
-- [x] Pagination-aware telemetry hook refactor and existing dashboard regression checks (local)
-- [x] Task 6.7: reusable PaginationControls component and manual verification (local)
-- [ ] Task 6.8: dashboard pagination integration (in progress)
-  - [x] 6.8.1–6.8.3: architecture review, state ownership, and navigation callbacks
-  - [x] 6.8.4: request-instance identity protection implemented; runtime race testing pending
-  - [x] 6.8.5: connect pagination state to the telemetry hook
-  - [ ] 6.8.6: connect pagination controls and run live API smoke tests (current)
-  - [ ] 6.8.7: loading, empty datasets, and invalid offset handling
-  - [ ] 6.8.8: integration verification
-- [ ] Task 6.9: pagination edge cases, cancellation and race-condition testing
-- [ ] Task 7: metrics summaries
+- [x] Task 6: server-side pagination, typed response, reusable controls and dashboard integration
+- [x] Task 6.9: manual end-to-end verification, boundary correction and Git integration
+- [ ] Deterministic automated frontend race-condition tests (Phase 6)
+- [ ] Task 7: metrics summaries (next)
 - [ ] Task 8: interactive charts and efficient time-series retrieval/downsampling
 - [ ] Task 9: responsive layout, accessibility, loading/error/empty states
 
