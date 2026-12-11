@@ -67,7 +67,8 @@ export function useDatalogs() {
         }
       });
     return () => {
-      controller.abort();
+      controllerRef.current?.abort();
+      controllerRef.current = null;
     };
   }, []);
 

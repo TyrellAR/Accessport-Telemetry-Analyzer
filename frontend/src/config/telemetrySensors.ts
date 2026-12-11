@@ -15,21 +15,21 @@ export const TELEMETRY_SENSORS: readonly TelemetrySensorConfig[] = [
     key: "rpm",
     label: "Engine RPM",
     unit: "rpm",
-    color: "#34d399",
+    color: "var(--color-rpm)",
     precision: 0,
   },
   {
     key: "boost",
     label: "Boost Pressure",
     unit: "psi",
-    color: "#60a5fa",
+    color: "var(--color-boost)",
     precision: 2,
   },
   {
     key: "afr",
     label: "Air-Fuel Ratio",
     unit: "AFR",
-    color: "#fbbf24",
+    color: "var(--color-afr)",
     precision: 2,
   },
   {
@@ -50,7 +50,7 @@ export const TELEMETRY_SENSORS: readonly TelemetrySensorConfig[] = [
     key: "oil_temp",
     label: "Oil Temperature",
     unit: "°F",
-    color: "#f97316",
+    color: "var(--color-temperature)",
     precision: 1,
   },
   {

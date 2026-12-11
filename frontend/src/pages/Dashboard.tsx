@@ -1,5 +1,4 @@
-import { useRef, useState } from "react";
-
+import { lazy, Suspense, useRef, useState } from "react";
 import { useDatalogs } from "../hooks/useDatalogs";
 import { useUploadDatalog } from "../hooks/useUploadDatalog";
 import { useTelemetry } from "../hooks/useTelemetry";
@@ -9,9 +8,17 @@ import { useMetrics } from "../hooks/useMetrics";
 import { TelemetryMetrics } from "../components/metrics/TelemetryMetrics";
 import { useChartTelemetry } from "../hooks/useChartTelemetry";
 
-import { TelemetryVisualization } from "../components/charts/TelemetryVisualization";
+import { useDeleteDatalog } from "../hooks/useDeleteDatalog";
+import { RequestError } from "../components/common/RequestError";
+import { ChartErrorBoundary } from "../components/common/ChartErrorBoundary";
 
 import "./Dashboard.css";
+
+const TelemetryVisualization = lazy(() =>
+  import("../components/charts/TelemetryVisualization").then((module) => ({
+    default: module.TelemetryVisualization,
+  })),
+);
 
 const DEFAULT_PAGE_SIZE = 100;
 const INITIAL_OFFSET = 0;
@@ -21,6 +28,14 @@ export default function Dashboard() {
 
   const { upload, uploading, error: uploadError } = useUploadDatalog();
 
+  const {
+    remove,
+    deleting,
+    error: deleteError,
+    clearError: clearDeleteError,
+  } = useDeleteDatalog();
+
+  const [deleteSuccess, setDeleteSuccess] = useState<string | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [uploadSuccess, setUploadSuccess] = useState(false);
   const [selectedDatalogId, setSelectedDatalogId] = useState<number | null>(
@@ -35,18 +50,21 @@ export default function Dashboard() {
     page,
     loading: telemetryLoading,
     error: telemetryError,
+    retry: retryTelemetry,
   } = useTelemetry(selectedDatalogId, limit, offset);
 
   const {
     metrics,
     loading: metricsLoading,
     error: metricsError,
+    retry: retryMetrics,
   } = useMetrics(selectedDatalogId);
 
   const {
     samples: chartSamples,
     loading: chartLoading,
     error: chartError,
+    retry: retryChart,
   } = useChartTelemetry(selectedDatalogId);
 
   const isEmptyDataset = page !== null && total === 0;
@@ -62,9 +80,12 @@ export default function Dashboard() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   function handleDatalogSelect(datalogId: number) {
-    if (datalogId === selectedDatalogId) {
+    if (deleting || datalogId === selectedDatalogId) {
       return;
     }
+
+    clearDeleteError();
+    setDeleteSuccess(null);
 
     setSelectedDatalogId(datalogId);
     setOffset(INITIAL_OFFSET);
@@ -103,7 +124,7 @@ export default function Dashboard() {
   async function handleUpload(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    if (!selectedFile || uploading) {
+    if (!selectedFile || uploading || deleting) {
       return;
     }
 
@@ -124,17 +145,58 @@ export default function Dashboard() {
     }
   } // Closes handleUpload
 
+  async function handleDeleteDatalog() {
+    if (selectedDatalog === null || deleting || uploading) {
+      return;
+    }
+
+    const datalogId = selectedDatalog.id;
+    const filename = selectedDatalog.filename;
+
+    const confirmed = window.confirm(
+      `Delete "${filename}"?\n\n` +
+        "This will permanently delete the datalog " +
+        "and all associated telemetry samples.",
+    );
+
+    if (!confirmed) {
+      return;
+    }
+
+    setDeleteSuccess(null);
+
+    try {
+      await remove(datalogId);
+
+      setSelectedDatalogId(null);
+      setOffset(INITIAL_OFFSET);
+
+      setDeleteSuccess(`Successfully deleted "${filename}".`);
+
+      await refresh();
+    } catch (err) {
+      console.error("Failed to delete datalog:", err);
+    }
+  }
+
   return (
     <main className="dashboard-layout">
       {/* Datalog sidebar */}
       <aside className="dashboard-sidebar">
-        <section className="dashboard-panel">
-          <h2>Datalogs</h2>
+        <section
+          className="dashboard-panel"
+          aria-labelledby="datalogs-heading"
+          aria-busy={loading}
+        >
+          <h2 id="datalogs-heading">Datalogs</h2>
 
           {loading ? (
-            <p>Loading datalogs...</p>
+            <p role="status">Loading datalogs...</p>
           ) : error ? (
-            <p role="alert">Error: {error}</p>
+            <RequestError
+              message={`Datalog error: ${error}`}
+              onRetry={() => refresh()}
+            />
           ) : datalogs.length === 0 ? (
             <p>No datalogs uploaded yet.</p>
           ) : (
@@ -147,6 +209,7 @@ export default function Dashboard() {
                     onClick={() => handleDatalogSelect(datalog.id)}
 
                     aria-pressed={selectedDatalogId === datalog.id}
+                    disabled={deleting || uploading}
                   >
                     <strong>{datalog.filename}</strong>
 
@@ -164,22 +227,30 @@ export default function Dashboard() {
       {/* Main dashboard content */}
       <div className="dashboard-content">
         {/* Upload Datalog */}
-
         <section className="dashboard-panel">
           <h2>Upload Datalog</h2>
 
           <form className="upload-form" onSubmit={handleUpload}>
+            <label htmlFor="datalog-file" className="visually-hidden">
+              Select a COBB Accessport CSV datalog
+            </label>
+
             <input
+              id="datalog-file"
               ref={fileInputRef}
               type="file"
               accept=".csv,text/csv"
+              disabled={uploading || deleting}
               onChange={(event) => {
                 setSelectedFile(event.target.files?.[0] ?? null);
                 setUploadSuccess(false);
               }}
             />
 
-            <button type="submit" disabled={!selectedFile || uploading}>
+            <button
+              type="submit"
+              disabled={!selectedFile || uploading || deleting}
+            >
               {uploading ? "Uploading..." : "Upload CSV"}
             </button>
           </form>
@@ -188,43 +259,102 @@ export default function Dashboard() {
           {uploadSuccess && <p role="status">Datalog uploaded successfully.</p>}
         </section>
 
-        {/* Selected Datalog */}
         <section className="dashboard-panel">
           <h2>Selected Datalog</h2>
 
           {selectedDatalog ? (
-            <div>
-              <p>Filename: {selectedDatalog.filename}</p>
-              <p>Vehicle: {selectedDatalog.vehicle ?? "Unknown vehicle"}</p>
-              <p>Ready for telemetry analysis.</p>
+            <div className="selected-datalog-details">
+              <div>
+                <p>Filename: {selectedDatalog.filename}</p>
+
+                <p>Vehicle: {selectedDatalog.vehicle ?? "Unknown vehicle"}</p>
+
+                <p>Ready for telemetry analysis.</p>
+              </div>
+
+              <button
+                className="delete-datalog-button"
+                type="button"
+                onClick={handleDeleteDatalog}
+                disabled={deleting || uploading}
+              >
+                {deleting ? "Deleting..." : "Delete datalog"}
+              </button>
             </div>
           ) : (
             <p>Select a datalog to view its details.</p>
           )}
+
+          {deleteError && (
+            <p role="alert" className="dashboard-error">
+              Delete error: {deleteError}
+            </p>
+          )}
+
+          {deleteSuccess && (
+            <p role="status" className="dashboard-success">
+              {deleteSuccess}
+            </p>
+          )}
         </section>
-        <section className="dashboard-panel">
-          <h2>Telemetry Metrics</h2>
+        <section
+          className="dashboard-panel"
+          aria-labelledby="metrics-heading"
+          aria-busy={metricsLoading}
+        >
+          <h2 id="metrics-heading">Telemetry Metrics</h2>
 
-          <TelemetryMetrics
-            metrics={metrics}
-            loading={metricsLoading}
-            error={metricsError}
-          />
+          {metricsError !== null ? (
+            <RequestError
+              message={`Metrics error: ${metricsError}`}
+              onRetry={retryMetrics}
+            />
+          ) : (
+            <TelemetryMetrics
+              metrics={metrics}
+              loading={metricsLoading}
+              error={metricsError}
+            />
+          )}
         </section>
 
-        <section className="dashboard-panel">
-          <h2>Telemetry Visualization</h2>
+        <section
+          className="dashboard-panel"
+          aria-labelledby="visualization-heading"
+          aria-busy={chartLoading}
+        >
+          <h2 id="visualization-heading">Telemetry Visualization</h2>
 
-          <TelemetryVisualization
-            samples={chartSamples}
-            loading={chartLoading}
-            error={chartError}
-            datalogId={selectedDatalogId}
-          />
+          {selectedDatalogId === null ? (
+            <p>Select a datalog to view visualization.</p>
+          ) : chartError !== null ? (
+            <RequestError
+              message={`Chart error: ${chartError}`}
+              onRetry={retryChart}
+            />
+          ) : (
+            <ChartErrorBoundary key={selectedDatalogId}>
+              <Suspense
+                fallback={<p role="status">Loading visualization module...</p>}
+              >
+                <TelemetryVisualization
+                  samples={chartSamples}
+                  loading={chartLoading}
+                  error={chartError}
+                  datalogId={selectedDatalogId}
+                />
+              </Suspense>
+            </ChartErrorBoundary>
+          )}
         </section>
-
         {/* Telemetry presentation */}
-        <div className="dashboard-panel">
+        <section
+          className="dashboard-panel"
+          aria-labelledby="telemetry-heading"
+          aria-busy={telemetryLoading}
+        >
+          <h2 id="telemetry-heading">Telemetry Data</h2>
+
           {selectedDatalogId === null ? (
             <p>Select a datalog to view telemetry.</p>
           ) : (
@@ -232,7 +362,10 @@ export default function Dashboard() {
               {telemetryLoading ? (
                 <p role="status">Loading telemetry data...</p>
               ) : telemetryError ? (
-                <p role="alert">Error: {telemetryError}</p>
+                <RequestError
+                  message={`Telemetry error: ${telemetryError}`}
+                  onRetry={retryTelemetry}
+                />
               ) : hasInvalidOffset ? (
                 <div>
                   <p role="status">
@@ -268,7 +401,7 @@ export default function Dashboard() {
                 )}
             </>
           )}
-        </div>
+        </section>
       </div>
     </main>
   );

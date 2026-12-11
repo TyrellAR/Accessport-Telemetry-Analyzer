@@ -70,3 +70,34 @@ export async function apiPostFile<T>(
 
   return (await response.json()) as T;
 }
+
+export async function apiDelete(
+  endpoint: string,
+  signal?: AbortSignal,
+): Promise<void> {
+  const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+    method: "DELETE",
+    signal,
+  });
+
+  if (!response.ok) {
+    let message = `Delete request failed: ${response.status}`;
+
+    try {
+      const body: unknown = await response.json();
+
+      if (
+        typeof body === "object" &&
+        body !== null &&
+        "detail" in body &&
+        typeof body.detail === "string"
+      ) {
+        message = body.detail;
+      }
+    } catch {
+      // Preserve the fallback error message.
+    }
+
+    throw new ApiError(response.status, message);
+  }
+}

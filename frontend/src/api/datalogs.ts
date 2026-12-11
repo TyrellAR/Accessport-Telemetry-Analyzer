@@ -1,4 +1,4 @@
-import { apiGet, apiPostFile } from "./client";
+import { apiGet, apiPostFile, apiDelete } from "./client";
 
 import type { Datalog } from "../types/datalog";
 
@@ -115,4 +115,8 @@ export function uploadDatalog(
   signal?: AbortSignal,
 ): Promise<Datalog> {
   return apiPostFile<Datalog>("/logs/upload", file, signal);
+}
+
+export function deleteDatalog(id: number, signal?: AbortSignal): Promise<void> {
+  return apiDelete(`/logs/${id}`, signal);
 }

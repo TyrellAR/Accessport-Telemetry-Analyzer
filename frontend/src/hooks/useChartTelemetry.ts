@@ -116,9 +116,23 @@ export function useChartTelemetry(datalogId: number | null) {
   const error =
     isCurrentRequest && state.status === "error" ? state.message : null;
 
+  function retry() {
+    setState((previousState) => {
+      if (previousState.status !== "error") {
+        return previousState;
+      }
+
+      return {
+        status: "loading",
+        request: { ...previousState.request },
+      };
+    });
+  }
+
   return {
     samples,
     loading,
     error,
+    retry,
   };
 }

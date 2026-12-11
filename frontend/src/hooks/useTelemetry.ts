@@ -3,8 +3,6 @@ import { useEffect, useState } from "react";
 import { getDatalogTelemetry } from "../api/datalogs";
 import type { TelemetryPageResponse } from "../types/telemetry";
 
-
-
 // Request identity
 type TelemetryRequest = {
   datalogId: number;
@@ -166,11 +164,25 @@ export function useTelemetry(
   const error =
     isCurrentRequest && state.status === "error" ? state.message : null;
 
+  function retry() {
+    setState((previousState) => {
+      if (previousState.status !== "error") {
+        return previousState;
+      }
+
+      return {
+        status: "loading",
+        request: { ...previousState.request },
+      };
+    });
+  }
+
   return {
     telemetry,
     total,
     page,
     loading,
     error,
+    retry,
   };
 }

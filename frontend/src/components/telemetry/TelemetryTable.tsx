@@ -27,7 +27,7 @@ export function TelemetryTable({ samples }: TelemetryTableProps) {
         </div>
 
         <span className="telemetry-table-count">
-          {samples.length} samples loaded
+          {samples.length.toLocaleString()} samples on this page{" "}
         </span>
       </header>
 
@@ -35,7 +35,7 @@ export function TelemetryTable({ samples }: TelemetryTableProps) {
         className="telemetry-table-scroll"
         tabIndex={0}
         role="region"
-        aria-label="Scrollable telemetry tables"
+        aria-label="Scrollable telemetry data table"
       >
         <table className="telemetry-table-data">
           <caption className="telemetry-table-caption">
