@@ -4,7 +4,7 @@ A full-stack automotive data analysis application for importing, processing, sto
 
 The project turns raw CSV datalogs into structured, queryable time-series data through a layered Python backend and a React dashboard. It emphasizes data integrity, maintainable architecture, efficient retrieval, and automated testing.
 
-> **Status — December 10, 2026:** Phase 5, Tasks 6–8 (pagination, metrics and interactive visualization) are complete and pushed. Task 9 (dashboard refinement) is next.
+> **Status — December 11, 2026:** Phase 5 frontend implementation is complete and pushed (`18c1ef6`); all 18 final manual regression checks were reported complete. Phase 6 testing and quality assurance is next. A fresh backend regression result and final post-cleanup build output remain to be recorded.
 
 ## Features
 
@@ -28,9 +28,14 @@ The project turns raw CSV datalogs into structured, queryable time-series data t
 - Interactive Recharts time-series visualization with nine selectable sensor channels, numeric timestamps, tooltips, missing-data handling and client-side range controls.
 - Independent chart retrieval in sequential batches of 1,000 samples, with cancellation, page consistency checks and a provisional 20,000-sample limit. Larger logs retain table and metrics access but display a chart limit error.
 
+- Dashboard deletion with confirmation, selection reset and list refresh.
+- Independent request retries and visualization error boundary.
+- Lazy-loaded visualization with JavaScript and CSS code splitting.
+- Responsive dashboard and scrollable telemetry table, accessible headings and upload controls.
+
 ### In progress
 
-- Dashboard deletion controls, error recovery, accessibility and chart code splitting.
+- Comprehensive automated frontend tests, integration testing and validation hardening.
 
 ## Technology stack
 
@@ -194,7 +199,7 @@ Open `http://localhost:5173`. The Vite development proxy forwards API requests t
 
 ## Testing
 
-Latest reported local verification (December 6–10, 2026):
+Latest reported local verification (December 6–11, 2026):
 
 | Check | Result |
 | --- | --- |
@@ -208,7 +213,26 @@ Latest reported local verification (December 6–10, 2026):
 | Metrics dashboard integration | 15 implementation/build/manual checklist items reported passed |
 | Visualization integration | 21 final implementation/runtime/performance/Git checklist items reported passed; implementation commit `5e44f4a` (9 files, +1,109/-5 lines) |
 | Final Task 8 chart build | 378 ms; JS 650.38 kB (gzip 190.70 kB), CSS 11.49 kB (gzip 2.67 kB); nonfatal chunk-size warning |
+| Task 9 frontend verification | Prettier, TypeScript, ESLint and production build passed in the supplied December 11 output; final post-cleanup output not yet supplied |
+| Task 9 manual regression | 18/18 checks reported complete |
+| Task 9 implementation | `18c1ef6` (16 files, +620/-49 lines); staged whitespace check passed |
 | Automated frontend and end-to-end tests | Planned |
+
+### Frontend bundle optimization
+
+Measured Task 8 versus the supplied Task 9 build:
+
+| Metric | Task 8 | Task 9 |
+| --- | ---: | ---: |
+| Initial JavaScript | 650.38 kB | 239.40 kB |
+| Initial JavaScript (gzip) | 190.70 kB | 74.43 kB |
+| Deferred visualization JavaScript | — | 415.98 kB |
+| Total JavaScript | 650.38 kB | 655.38 kB |
+| Initial CSS | 11.49 kB | 12.90 kB |
+| Deferred visualization CSS | — | 1.53 kB |
+| Chunk-size warning | Present | Absent |
+
+Initial JavaScript decreased by 63.19% (60.97% gzip). These are build artifact measurements, not browser startup latency benchmarks. The Task 9 output predates final cleanup confirmation. The previous backend baseline remains 103 passing tests; a fresh run has not been supplied.
 
 Backend coverage includes parsing, metadata, validation, normalization, domain models, persistence round trips, repository operations, cascade deletion, API lifecycle, metrics, and pagination edge cases. API tests use an isolated test database.
 
@@ -237,8 +261,8 @@ These results describe local development verification, not a CI run or a measure
 | 2. Data ingestion | Complete |
 | 3. Database and persistence | Complete |
 | 4. REST API and metrics | Core complete; additional hardening planned |
-| 5. Frontend | In progress |
-| 6. Comprehensive testing | In progress |
+| 5. Frontend | Implementation complete; final automated verification evidence pending |
+| 6. Comprehensive testing | Current |
 | 7. Production engineering | Planned |
 | 8. Cloud deployment | Planned |
 
@@ -252,7 +276,8 @@ These results describe local development verification, not a CI run or a measure
 - [ ] Deterministic automated frontend race-condition tests (Phase 6)
 - [x] Task 7: metrics summaries, independent retrieval hook, responsive cards and dashboard integration
 - [x] Task 8: interactive charts, bounded full-datalog retrieval and time-range controls (advanced downsampling deferred unless needed)
-- [ ] Task 9: deletion controls, code splitting, responsive layout, accessibility and error recovery (current)
+- [x] Task 9: deletion controls, code splitting, responsive layout, accessibility and error recovery (`18c1ef6`)
+- [ ] Record fresh backend regression and final post-cleanup frontend build output
 
 ### Version 1.0 release milestones
 
