@@ -4,7 +4,7 @@ A full-stack automotive data analysis application for importing, processing, sto
 
 The project turns raw CSV datalogs into structured, queryable time-series data through a layered Python backend and a React dashboard. It emphasizes data integrity, maintainable architecture, efficient retrieval, and automated testing.
 
-> **Status — December 10, 2026:** Phase 5, Task 6 (server-side telemetry pagination) is complete and committed in `b33a5b6`. Frontend metrics (Task 7) are next.
+> **Status — December 10, 2026:** Phase 5, Tasks 6 (server-side pagination) and 7 (telemetry metrics dashboard) are complete and pushed. Task 8 (interactive visualization) is next.
 
 ## Features
 
@@ -22,9 +22,12 @@ The project turns raw CSV datalogs into structured, queryable time-series data t
 - Reusable pagination controls with first/previous/next/last navigation, page-size selection, accessible labels, loading-state disabling, and responsive styling.
 - Dashboard-owned pagination state and callbacks that reset the offset on datalog or page-size changes.
 
+- Responsive metrics cards displaying full-datalog minimum, maximum and average for RPM, boost, AFR and coolant temperature, with null, loading and error handling.
+- Independent metrics retrieval keyed by datalog ID, without refetching on table pagination changes.
+
 ### In progress
 
-- Frontend metrics cards and interactive time-series charts.
+- Interactive time-series charts and bounded full-datalog retrieval.
 
 ## Technology stack
 
@@ -193,12 +196,13 @@ Latest reported local verification (December 6–10, 2026):
 | Check | Result |
 | --- | --- |
 | Backend Pytest suite | 103 passed, 1 third-party deprecation warning |
-| TypeScript type checking | Passed (final pagination verification) |
-| ESLint | Passed (final pagination verification) |
+| TypeScript type checking | Passed (Task 7 local verification) |
+| ESLint | Passed (Task 7 local verification) |
 | Existing dashboard manual regression checks | 9 passed |
 | Pagination controls manual checks | 14 passed |
-| Production build | Passed; reported Vite build 208 ms, gzip JS 71.53 kB, CSS 2.22 kB |
+| Production build | Passed (Task 7 local verification) |
 | Live dashboard pagination integration | Manual verification passed, including boundary recovery, rapid switching and network failure recovery |
+| Metrics dashboard integration | 15 implementation/build/manual checklist items reported passed |
 | Automated frontend and end-to-end tests | Planned |
 
 Backend coverage includes parsing, metadata, validation, normalization, domain models, persistence round trips, repository operations, cascade deletion, API lifecycle, metrics, and pagination edge cases. API tests use an isolated test database.
@@ -241,8 +245,8 @@ These results describe local development verification, not a CI run or a measure
 - [x] Task 6: server-side pagination, typed response, reusable controls and dashboard integration
 - [x] Task 6.9: manual end-to-end verification, boundary correction and Git integration
 - [ ] Deterministic automated frontend race-condition tests (Phase 6)
-- [ ] Task 7: metrics summaries (next)
-- [ ] Task 8: interactive charts and efficient time-series retrieval/downsampling
+- [x] Task 7: metrics summaries, independent retrieval hook, responsive cards and dashboard integration
+- [ ] Task 8: interactive charts, bounded full-datalog retrieval and time-range controls (current; advanced downsampling deferred unless needed)
 - [ ] Task 9: responsive layout, accessibility, loading/error/empty states
 
 ### Version 1.0 release milestones
