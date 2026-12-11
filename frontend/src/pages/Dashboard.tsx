@@ -7,6 +7,9 @@ import { TelemetryTable } from "../components/telemetry/TelemetryTable";
 import { PaginationControls } from "../components/pagination/PaginationControls";
 import { useMetrics } from "../hooks/useMetrics";
 import { TelemetryMetrics } from "../components/metrics/TelemetryMetrics";
+import { useChartTelemetry } from "../hooks/useChartTelemetry";
+
+import { TelemetryVisualization } from "../components/charts/TelemetryVisualization";
 
 import "./Dashboard.css";
 
@@ -39,6 +42,12 @@ export default function Dashboard() {
     loading: metricsLoading,
     error: metricsError,
   } = useMetrics(selectedDatalogId);
+
+  const {
+    samples: chartSamples,
+    loading: chartLoading,
+    error: chartError,
+  } = useChartTelemetry(selectedDatalogId);
 
   const isEmptyDataset = page !== null && total === 0;
 
@@ -200,6 +209,17 @@ export default function Dashboard() {
             metrics={metrics}
             loading={metricsLoading}
             error={metricsError}
+          />
+        </section>
+
+        <section className="dashboard-panel">
+          <h2>Telemetry Visualization</h2>
+
+          <TelemetryVisualization
+            samples={chartSamples}
+            loading={chartLoading}
+            error={chartError}
+            datalogId={selectedDatalogId}
           />
         </section>
 
