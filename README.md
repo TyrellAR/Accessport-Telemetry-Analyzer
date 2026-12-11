@@ -4,7 +4,7 @@ A full-stack automotive data analysis application for importing, processing, sto
 
 The project turns raw CSV datalogs into structured, queryable time-series data through a layered Python backend and a React dashboard. It emphasizes data integrity, maintainable architecture, efficient retrieval, and automated testing.
 
-> **Status — December 10, 2026:** Phase 5, Tasks 6 (server-side pagination) and 7 (telemetry metrics dashboard) are complete and pushed. Task 8 (interactive visualization) is next.
+> **Status — December 10, 2026:** Phase 5, Tasks 6–8 (pagination, metrics and interactive visualization) are complete and pushed. Task 9 (dashboard refinement) is next.
 
 ## Features
 
@@ -25,9 +25,12 @@ The project turns raw CSV datalogs into structured, queryable time-series data t
 - Responsive metrics cards displaying full-datalog minimum, maximum and average for RPM, boost, AFR and coolant temperature, with null, loading and error handling.
 - Independent metrics retrieval keyed by datalog ID, without refetching on table pagination changes.
 
+- Interactive Recharts time-series visualization with nine selectable sensor channels, numeric timestamps, tooltips, missing-data handling and client-side range controls.
+- Independent chart retrieval in sequential batches of 1,000 samples, with cancellation, page consistency checks and a provisional 20,000-sample limit. Larger logs retain table and metrics access but display a chart limit error.
+
 ### In progress
 
-- Interactive time-series charts and bounded full-datalog retrieval.
+- Dashboard deletion controls, error recovery, accessibility and chart code splitting.
 
 ## Technology stack
 
@@ -35,9 +38,9 @@ The project turns raw CSV datalogs into structured, queryable time-series data t
 | --- | --- |
 | Backend | Python, FastAPI, Pydantic, Pandas |
 | Persistence | SQLAlchemy, SQLite |
-| Frontend | React, TypeScript, Vite, CSS |
+| Frontend | React, TypeScript, Vite, Recharts, CSS |
 | Testing and tooling | Pytest, ESLint, Prettier, Git, GitHub |
-| Planned | Recharts visualization, PostgreSQL, Alembic, Docker, GitHub Actions, cloud hosting |
+| Planned | PostgreSQL, Alembic, Docker, GitHub Actions, cloud hosting |
 
 ## Architecture
 
@@ -196,13 +199,15 @@ Latest reported local verification (December 6–10, 2026):
 | Check | Result |
 | --- | --- |
 | Backend Pytest suite | 103 passed, 1 third-party deprecation warning |
-| TypeScript type checking | Passed (Task 7 local verification) |
-| ESLint | Passed (Task 7 local verification) |
+| TypeScript type checking | Passed (Task 8 reported local verification) |
+| ESLint | Passed (Task 8 reported local verification) |
 | Existing dashboard manual regression checks | 9 passed |
 | Pagination controls manual checks | 14 passed |
-| Production build | Passed (Task 7 local verification) |
+| Production build | Passed (Task 8 reported local verification) |
 | Live dashboard pagination integration | Manual verification passed, including boundary recovery, rapid switching and network failure recovery |
 | Metrics dashboard integration | 15 implementation/build/manual checklist items reported passed |
+| Visualization integration | 21 final implementation/runtime/performance/Git checklist items reported passed |
+| Initial integrated chart build | 389 ms; JS 650.32 kB (gzip 190.67 kB), CSS 11.49 kB (gzip 2.67 kB); nonfatal chunk-size warning |
 | Automated frontend and end-to-end tests | Planned |
 
 Backend coverage includes parsing, metadata, validation, normalization, domain models, persistence round trips, repository operations, cascade deletion, API lifecycle, metrics, and pagination edge cases. API tests use an isolated test database.
@@ -246,8 +251,8 @@ These results describe local development verification, not a CI run or a measure
 - [x] Task 6.9: manual end-to-end verification, boundary correction and Git integration
 - [ ] Deterministic automated frontend race-condition tests (Phase 6)
 - [x] Task 7: metrics summaries, independent retrieval hook, responsive cards and dashboard integration
-- [ ] Task 8: interactive charts, bounded full-datalog retrieval and time-range controls (current; advanced downsampling deferred unless needed)
-- [ ] Task 9: responsive layout, accessibility, loading/error/empty states
+- [x] Task 8: interactive charts, bounded full-datalog retrieval and time-range controls (advanced downsampling deferred unless needed)
+- [ ] Task 9: deletion controls, code splitting, responsive layout, accessibility and error recovery (current)
 
 ### Version 1.0 release milestones
 
