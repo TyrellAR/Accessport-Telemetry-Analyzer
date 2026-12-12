@@ -304,3 +304,89 @@ Personal software engineering portfolio project. A formal open-source license ma
 ## Author
 
 **Tyrell Robbins** — Computer Science student and software/IT professional interested in software engineering, systems, automotive telemetry, and embedded technologies.
+## Testing and Quality Assurance
+
+The Accessport Telemetry Analyzer includes automated testing across its backend, frontend, and end-to-end application workflows.
+
+### Testing Summary
+
+| Testing Layer | Framework | Tests | Status |
+|---|---|---:|---|
+| Backend unit and integration | pytest | 124 | Passing |
+| Frontend unit and integration | Vitest, React Testing Library, MSW | 159 | Passing |
+| End-to-end browser testing | Playwright | 9 | Implemented; CI execution pending |
+| **Total** | | **292** | **283 verified passing** |
+
+### Frontend Code Coverage
+
+| Metric | Coverage |
+|---|---:|
+| Statements | 89.58% |
+| Branches | 86.00% |
+| Functions | 90.00% |
+| Lines | 90.34% |
+
+### Backend Validation and Reliability
+
+The ingestion pipeline and API include safeguards for:
+
+- CSV file validation and a 10 MiB application-level upload limit.
+- Telemetry datasets containing between 10 and 20,000 samples.
+- Required telemetry columns and duplicate normalized column names.
+- Missing timestamps, invalid numeric values, and infinite values.
+- Preservation of missing optional telemetry values as database nulls.
+- Database transaction rollback following persistence failures.
+- Temporary upload file cleanup.
+- Paginated telemetry retrieval and aggregated sensor statistics.
+
+### Running Backend Tests
+
+From the repository root:
+
+```bash
+source backend/.venv/bin/activate
+python -m pytest backend/tests -v
+```
+
+Backend linting and formatting use Ruff.
+
+```bash
+python -m pip install ruff==0.17.7
+ruff check backend
+ruff format --check backend
+```
+
+### Running Frontend Tests
+
+The frontend has been verified using Node.js v24.22.2.
+
+```bash
+cd frontend
+npm ci
+npm run test:typecheck
+npm test
+npm run test:coverage
+npm run lint
+npm run build
+```
+
+### End-to-End Testing
+
+Playwright tests cover real CSV uploads, telemetry visualization, pagination, persistence, deletion, invalid uploads, responsive layouts, and mutation concurrency controls.
+
+The E2E environment uses an isolated temporary SQLite database and dedicated test servers.
+
+```bash
+cd frontend
+npx playwright install chromium
+npm run test:e2e
+```
+
+A supported Playwright operating system is required. All nine browser tests have been discovered successfully; browser execution is pending verification through Linux-based continuous integration.
+
+### Development Status
+
+- Phases 1–5: Core application and frontend implementation completed.
+- Phase 6: Testing, quality assurance, and backend validation implemented. Local regression checks passed.
+- Phase 7: Infrastructure, containerization, PostgreSQL, database migrations, and continuous integration.
+- Phase 8: Production deployment and release verification.
