@@ -1,8 +1,4 @@
-
-
-
 from backend.app.services.ingestion.metadata import _extract_segments, parse_metadata
-
 
 
 def test_extract_segments():
@@ -12,7 +8,7 @@ def test_extract_segments():
         "[Reflash: Stage1+BigSF 03 v400.ptm]"
         "[Realtime: Stage1+BigSF 03 v400.ptm]"
     )
-        
+
     segments = _extract_segments(ap_info)
 
     assert segments == [
@@ -21,16 +17,19 @@ def test_extract_segments():
         "Reflash: Stage1+BigSF 03 v400.ptm - Realtime: Stage1+BigSF 03 v400.ptm",
     ]
 
+
 def test_extract_segments_with_no_segments():
     ap_info = "AP Info:"
     segments = _extract_segments(ap_info)
 
     assert segments == []
 
+
 def test_extract_segments_with_empty_string():
     segments = _extract_segments("")
 
     assert segments == []
+
 
 def test_parse_metadata():
     ap_info = (
@@ -39,7 +38,7 @@ def test_parse_metadata():
         "[Reflash: Stage1+BigSF 03 v400.ptm]"
         "[Realtime: Stage1+BigSF 03 v400.ptm]"
     )
-    
+
     metadata = parse_metadata(ap_info)
 
     assert metadata.accessport_model == "AP3-SUB-004"

@@ -1,11 +1,12 @@
 import pytest
 from pydantic import ValidationError
 
+from backend.app.database.models import TelemetrySampleModel
 from backend.app.schemas.datalog import (
     TelemetryPageResponse,
     TelemetrySampleResponse,
 )
-from backend.app.database.models import TelemetrySampleModel
+
 
 def test_telemetry_page_response_empty():
     """Verify an empty telemetry page is valid."""
@@ -22,20 +23,21 @@ def test_telemetry_page_response_empty():
     assert page.limit == 100
     assert page.offset == 0
 
+
 def test_telemetry_page_response_with_samples():
     """Verify nested telemetry samples are validated correctly."""
 
     sample = TelemetrySampleModel(
-    timestamp=0.055,
-    rpm=1500.0,
-    boost=-8.5,
+        timestamp=0.055,
+        rpm=1500.0,
+        boost=-8.5,
     )
 
     page = TelemetryPageResponse(
-    samples=[sample],
-    total=250,
-    limit=100,
-    offset=0,
+        samples=[sample],
+        total=250,
+        limit=100,
+        offset=0,
     )
 
     assert len(page.samples) == 1
@@ -49,6 +51,7 @@ def test_telemetry_page_response_with_samples():
     assert page.limit == 100
     assert page.offset == 0
 
+
 def test_telemetry_page_response_invalid_total():
     """Verify negative sample counts are rejected."""
 
@@ -58,7 +61,8 @@ def test_telemetry_page_response_invalid_total():
             total=-1,
             limit=100,
             offset=0,
-    )
+        )
+
 
 @pytest.mark.parametrize("limit", [-1, 0, 1001])
 def test_telemetry_page_response_invalid_limit(limit):
@@ -72,6 +76,7 @@ def test_telemetry_page_response_invalid_limit(limit):
             offset=0,
         )
 
+
 def test_telemetry_page_response_invalid_offset():
     """Verify negative offsets are rejected."""
 
@@ -82,6 +87,7 @@ def test_telemetry_page_response_invalid_offset():
             limit=100,
             offset=-1,
         )
+
 
 @pytest.mark.parametrize("limit", [1, 100, 1000])
 def test_telemetry_page_response_valid_limit(limit):

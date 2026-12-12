@@ -2,6 +2,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
+
 class DatalogResponse(BaseModel):
     """API representation of a datalog"""
 
@@ -15,6 +16,7 @@ class DatalogResponse(BaseModel):
     reflash_tune: str | None
     realtime_tune: str | None
     created_at: datetime
+
 
 class TelemetrySampleResponse(BaseModel):
     """API representation of a telemetry sample."""
@@ -40,6 +42,7 @@ class TelemetrySampleResponse(BaseModel):
     maf_corrected: float | None
     load: float | None
     oil_temp: float | None
+
 
 class TelemetryPageResponse(BaseModel):
     """API representation of a paginated telemetry response."""

@@ -9,6 +9,7 @@ import pandas as pd
 
 class NormalizationError(Exception):
     """Raised when normalization fails."""
+
     pass
 
 
@@ -63,30 +64,26 @@ def normalize_telemetry(df: pd.DataFrame) -> pd.DataFrame:
     """
     Normalize telemetry DataFrame.
 
-    Steps:
-    1. Standardize column names (lowercase, remove units, use underscores)
-    2. Coerce numeric columns to float
-    3. Handle missing values
-
-    Args:
-        df: DataFrame from parser.parse_log() that passed validator
-
-    Returns:
-        Normalized DataFrame
-
-    Raises:
-        NormalizationError: If normalization fails
+    Standardizes column names, detects column collisions,
+    and coerces telemetry readings to numeric values.
     """
     try:
-        df = df.copy()  # Don't modify original
+        df = df.copy()
 
         # Normalize column names
         df = _normalize_column_names(df)
+
+        # Detect duplicate normalized column names
+        if df.columns.duplicated().any():
+            raise NormalizationError("Duplicate column names after normalization")
 
         # Coerce numeric columns
         df = _coerce_numeric_columns(df)
 
         return df
+
+    except NormalizationError:
+        raise
 
     except Exception as e:
         raise NormalizationError(f"Normalization failed: {e}") from e
@@ -116,14 +113,14 @@ def _normalize_column_names(df: pd.DataFrame) -> pd.DataFrame:
             normalized = COLUMN_NAME_MAPPING[raw_col_lower]
         else:
             # If no mapping, just lowercase and use underscores
-            normalized = (raw_col_lower
-                          .replace(" ", "_")
-                          .replace("-", "_")
-                          .replace("/", "_")
-                          .replace(")", "")
-                          .replace("°", "")
-                          .replace("/", "_")
-                          )
+            normalized = (
+                raw_col_lower.replace(" ", "_")
+                .replace("-", "_")
+                .replace("/", "_")
+                .replace(")", "")
+                .replace("°", "")
+                .replace("/", "_")
+            )
             normalized = normalized.replace("(", "").replace(")", "").replace("°", "")
         rename_map[raw_col] = normalized
 
@@ -144,7 +141,7 @@ def _coerce_numeric_columns(df: pd.DataFrame) -> pd.DataFrame:
         DataFrame with coerced numeric columns
     """
     # Skip these columns (they are not numeric)
-    #skip_columns = {"timestamp", "gear_position"}
+    # skip_columns = {"timestamp", "gear_position"}
 
     for column in NUMERIC_COLUMNS:
         if column not in df.columns:

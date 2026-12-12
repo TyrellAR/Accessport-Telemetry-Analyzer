@@ -5,11 +5,7 @@ from backend.app.database.models import Base
 
 DATABASE_URL = "sqlite:///./accessport_telemetry.db"
 
-engine = create_engine(
-    DATABASE_URL,
-    connect_args={"check_same_thread": False}
-
-)
+engine = create_engine(DATABASE_URL, connect_args={"check_same_thread": False})
 
 Sessionlocal = sessionmaker(
     bind=engine,
@@ -17,9 +13,11 @@ Sessionlocal = sessionmaker(
     autocommit=False,
 )
 
+
 def init_db() -> None:
     """Create all database tables"""
     Base.metadata.create_all(bind=engine)
+
 
 def get_db():
     """Provide a database session to FastAPI endpoints."""

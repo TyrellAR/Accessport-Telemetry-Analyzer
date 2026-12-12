@@ -1,6 +1,8 @@
 from unittest.mock import Mock
-from backend.app.models.metrics import (MetricStatistics, TelemetryMetrics)
+
+from backend.app.models.metrics import MetricStatistics, TelemetryMetrics
 from backend.app.services.analysis.metrics import TelemetryMetricsServices
+
 
 def test_get_metrics_returns_statistics():
     repository = Mock()
@@ -38,4 +40,3 @@ def test_get_metrics_return_none_when_datalog_not_found():
 
     repository.get_by_id.assert_called_once_with(999)
     repository.get_telemetry_statistics.assert_not_called()
-

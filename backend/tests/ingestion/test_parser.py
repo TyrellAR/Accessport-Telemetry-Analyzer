@@ -52,6 +52,7 @@ def test_parse_log_row_count():
 
     assert len(data) == 1902
 
+
 def test_parse_log_contains_expected_columns():
     result = parse_log("data/sample/datalog57.csv")
 
@@ -66,14 +67,11 @@ def test_parse_log_contains_expected_columns():
     for column in expected_columns:
         assert column in data.columns
 
+
 def test_parse_log_without_ap_info(tmp_path):
     csv_file = tmp_path / "no_ap_info.csv"
 
-    csv_file.write_text(
-        "Time,RPM,Speed\n"
-        "0.0,1000,0\n"
-        "0.1,1100,1\n"
-    )
+    csv_file.write_text("Time,RPM,Speed\n0.0,1000,0\n0.1,1100,1\n")
 
     result = parse_log(csv_file)
 

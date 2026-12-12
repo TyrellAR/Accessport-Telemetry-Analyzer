@@ -1,13 +1,13 @@
 """
 Persistence service for Accessport datalogs.
 """
+
 import pandas as pd
 
 from backend.app.database.models import DatalogModel, TelemetrySampleModel
-from backend.app.models.datalog import Datalog
 from backend.app.database.repositories.datalog import DatalogRepository
+from backend.app.models.datalog import Datalog
 from backend.app.services.ingestion.metadata import DatalogMetadata
-
 
 TELEMETRY_FIELD_MAPPING = {
     "timestamp": "timestamp",
@@ -79,10 +79,12 @@ class DatalogPersistenceService:
         samples = []
 
         for _, row in datalog.telemetry.iterrows():
-            sample_data = {
-                database_field: row.get(dataframe_field)
-                for dataframe_field, database_field in TELEMETRY_FIELD_MAPPING.items()
-            }
+            sample_data = {}
+
+            for dataframe_field, database_field in TELEMETRY_FIELD_MAPPING.items():
+                value = row.get(dataframe_field)
+
+                sample_data[database_field] = None if pd.isna(value) else float(value)
 
             sample = TelemetrySampleModel(
                 datalog=datalog_model,
@@ -131,7 +133,7 @@ class DatalogPersistenceService:
                     "maf_corrected": sample.maf_corrected,
                     "load": sample.load,
                     "oil_temp": sample.oil_temp,
-               }
+                }
                 for sample in datalog_model.telemetry_samples
             ]
         )
@@ -141,5 +143,3 @@ class DatalogPersistenceService:
             metadata=metadata,
             telemetry=telemetry,
         )
-
-

@@ -79,8 +79,18 @@ export default function Dashboard() {
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  const mutationRef = useRef(false);
+
+  const [mutationPending, setMutationPending] = useState(false);
+
+  const isMutationPending = mutationPending || uploading || deleting;
+
   function handleDatalogSelect(datalogId: number) {
-    if (deleting || datalogId === selectedDatalogId) {
+    if (
+      mutationRef.current ||
+      isMutationPending ||
+      datalogId === selectedDatalogId
+    ) {
       return;
     }
 
@@ -124,29 +134,36 @@ export default function Dashboard() {
   async function handleUpload(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    if (!selectedFile || uploading || deleting) {
+    if (!selectedFile || mutationRef.current || isMutationPending) {
       return;
     }
 
+    mutationRef.current = true;
+    setMutationPending(true);
     setUploadSuccess(false);
 
     try {
       await upload(selectedFile);
-      await refresh();
 
       setSelectedFile(null);
+
       if (fileInputRef.current) {
         fileInputRef.current.value = "";
       }
 
       setUploadSuccess(true);
+
+      await refresh();
     } catch (err) {
       console.error("Failed to upload datalog:", err);
+    } finally {
+      mutationRef.current = false;
+      setMutationPending(false);
     }
-  } // Closes handleUpload
+  }
 
   async function handleDeleteDatalog() {
-    if (selectedDatalog === null || deleting || uploading) {
+    if (selectedDatalog === null || mutationRef.current || isMutationPending) {
       return;
     }
 
@@ -163,6 +180,8 @@ export default function Dashboard() {
       return;
     }
 
+    mutationRef.current = true;
+    setMutationPending(true);
     setDeleteSuccess(null);
 
     try {
@@ -176,6 +195,9 @@ export default function Dashboard() {
       await refresh();
     } catch (err) {
       console.error("Failed to delete datalog:", err);
+    } finally {
+      mutationRef.current = false;
+      setMutationPending(false);
     }
   }
 

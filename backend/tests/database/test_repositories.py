@@ -23,6 +23,7 @@ def test_create_datalog():
         assert result.id is not None
         assert result.filename == "datalog57.csv"
 
+
 def test_get_datalog_by_id():
     engine = create_engine("sqlite:///:memory:")
     Base.metadata.create_all(engine)
@@ -41,6 +42,7 @@ def test_get_datalog_by_id():
         assert result is not None
         assert result.id == datalog.id
         assert result.filename == "datalog57.csv"
+
 
 def test_get_datalog_by_id_includes_telemetry():
     engine = create_engine("sqlite:///:memory:")
@@ -71,9 +73,7 @@ def test_get_datalog_by_id_includes_telemetry():
             boost=-8.2,
         )
 
-        repository.add_telemetry_samples(
-            [sample_1, sample_2]
-        )
+        repository.add_telemetry_samples([sample_1, sample_2])
 
         result = repository.get_by_id(datalog.id)
 
@@ -91,6 +91,7 @@ def test_get_datalog_by_id_includes_telemetry():
         assert second_sample.rpm == 1200.0
         assert second_sample.boost == -8.2
 
+
 def test_get_datalog_by_id_returns_none_when_not_found():
     engine = create_engine("sqlite:///:memory:")
     Base.metadata.create_all(engine)
@@ -101,6 +102,7 @@ def test_get_datalog_by_id_returns_none_when_not_found():
         result = repository.get_by_id(999)
 
         assert result is None
+
 
 def test_get_all_datalogs():
     engine = create_engine("sqlite:///:memory:")
@@ -121,6 +123,7 @@ def test_get_all_datalogs():
         assert result[0].filename == "datalog1.csv"
         assert result[1].filename == "datalog2.csv"
 
+
 def test_delete_datalog():
     engine = create_engine("sqlite:///:memory:")
     Base.metadata.create_all(engine)
@@ -136,6 +139,7 @@ def test_delete_datalog():
         assert result is True
         assert repository.get_by_id(datalog.id) is None
 
+
 def test_delete_datalog_returns_false_when_not_found():
     engine = create_engine("sqlite:///:memory:")
     Base.metadata.create_all(engine)
@@ -147,6 +151,7 @@ def test_delete_datalog_returns_false_when_not_found():
 
         assert result is False
 
+
 def test_delete_datalog_deletes_telemetry_samples():
     engine = create_engine("sqlite:///:memory:")
     Base.metadata.create_all(engine)
@@ -156,11 +161,11 @@ def test_delete_datalog_deletes_telemetry_samples():
 
         datalog = DatalogModel(filename="datalog57.csv")
 
-        sample_1 = TelemetrySampleModel(
+        _sample_1 = TelemetrySampleModel(
             timestamp=0.0,
             datalog=datalog,
         )
-        sample_2 = TelemetrySampleModel(
+        _sample_2 = TelemetrySampleModel(
             timestamp=0.055,
             datalog=datalog,
         )
@@ -174,10 +179,10 @@ def test_delete_datalog_deletes_telemetry_samples():
 
         assert repository.get_by_id(datalog.id) is None
 
-        remaining_samples = session.scalars(
-            select(TelemetrySampleModel)).all()
+        remaining_samples = session.scalars(select(TelemetrySampleModel)).all()
 
         assert remaining_samples == []
+
 
 def test_get_telemetry_samples():
     """Test retrieving telemetry samples for a datalog."""
@@ -206,9 +211,7 @@ def test_get_telemetry_samples():
             rpm=2500,
             datalog=datalog,
         )
-        repository.add_telemetry_samples(
-            [sample_1, sample_2]
-        )
+        repository.add_telemetry_samples([sample_1, sample_2])
 
         samples = repository.get_telemetry_samples(datalog.id)
 
@@ -220,6 +223,7 @@ def test_get_telemetry_samples():
 
         assert samples[0].rpm == 2500
         assert samples[1].rpm == 3000
+
 
 def test_count_telemetry_samples():
     """Verify the total number of telemetry samples for a datalog."""
@@ -262,6 +266,7 @@ def test_count_telemetry_samples():
 
         assert count == 3
 
+
 def test_count_telemetry_samples_no_samples():
     """Verify an empty datalog returns a sample count of zero."""
 
@@ -281,6 +286,7 @@ def test_count_telemetry_samples_no_samples():
         count = repository.count_telemetry_samples(datalog.id)
 
         assert count == 0
+
 
 def test_count_telemetry_samples_isolated_by_datalog_id():
     """Verify sample counts are isolated by datalog ID."""
@@ -330,6 +336,7 @@ def test_count_telemetry_samples_isolated_by_datalog_id():
         assert count_a == 3
         assert count_b == 2
 
+
 def test_count_telemetry_samples_nonexistent_datalog():
     """Verify an unknown datalog ID returns zero."""
 
@@ -342,6 +349,7 @@ def test_count_telemetry_samples_nonexistent_datalog():
         count = repository.count_telemetry_samples(999)
 
         assert count == 0
+
 
 def test_count_telemetry_samples_independent_of_pagination():
     """Verify pagination does not affect the total sample count."""
@@ -423,15 +431,14 @@ def test_get_max_boost():
             datalog=datalog,
         )
 
-        repository.add_telemetry_samples(
-            [sample_1, sample_2, sample_3]
-        )
+        repository.add_telemetry_samples([sample_1, sample_2, sample_3])
 
         repository.get_max_boost(datalog.id)
 
         max_boost = repository.get_max_boost(datalog.id)
 
         assert max_boost == 12.6
+
 
 def test_get_max_boost_isolated_by_datalog_id():
     """Verify boost calculations don't mix different datalogs."""
@@ -480,9 +487,7 @@ def test_get_max_boost_isolated_by_datalog_id():
             datalog=datalog_2,
         )
 
-        repository.add_telemetry_samples(
-            [sample_1, sample_2, sample_3, sample_4]
-        )
+        repository.add_telemetry_samples([sample_1, sample_2, sample_3, sample_4])
 
         max_boost_datalog_1 = repository.get_max_boost(datalog_1.id)
         max_boost_datalog_2 = repository.get_max_boost(datalog_2.id)
@@ -555,10 +560,10 @@ def test_get_boost_statistics():
         datalog_repository.add_telemetry_samples(
             [sample_1, sample_2, sample_3, sample_4]
         )
-        #Call the method to get metrics statistics
+        # Call the method to get metrics statistics
         metrics_statistics = datalog_repository.get_boost_statistics(datalog.id)
 
-        #Assertions to check if returned values are of type MetricStatistics and are not None
+        # Assertions to check if returned values are of type MetricStatistics and are not None
         assert isinstance(metrics_statistics, MetricStatistics)
 
         assert metrics_statistics.minimum == -8.0
@@ -589,6 +594,7 @@ def test_get_boost_statistics_no_samples():
         assert metrics_statistics.minimum is None
         assert metrics_statistics.maximum is None
         assert metrics_statistics.average is None
+
 
 def test_get_telemetry_statistics():
     """Test retrieving telemetry statistics for a datalog."""
@@ -634,9 +640,7 @@ def test_get_telemetry_statistics():
             datalog=datalog,
         )
 
-        repository.add_telemetry_samples(
-            [sample_1, sample_2, sample_3]
-        )
+        repository.add_telemetry_samples([sample_1, sample_2, sample_3])
         session.flush()
 
         metrics = repository.get_telemetry_statistics(datalog.id)
@@ -658,6 +662,7 @@ def test_get_telemetry_statistics():
         assert metrics.coolant_temp.minimum == 180.0
         assert metrics.coolant_temp.maximum == 200.0
         assert metrics.coolant_temp.average == pytest.approx(570.0 / 3.0)
+
 
 def test_get_telemetry_statistics_no_samples():
     """Verify that telemetry statistics return None when no telemetry samples exist."""
@@ -690,6 +695,7 @@ def test_get_telemetry_statistics_no_samples():
             assert channel.minimum is None
             assert channel.maximum is None
             assert channel.average is None
+
 
 def test_get_telemetry_statistics_isolated_by_datalog_id():
     """Statistics must only include samples from the requested datalog."""
@@ -738,18 +744,14 @@ def test_get_telemetry_statistics_isolated_by_datalog_id():
         metrics_a = repository.get_telemetry_statistics(datalog_a.id)
         metrics_b = repository.get_telemetry_statistics(datalog_b.id)
 
-        #Datalog A
+        # Datalog A
         assert metrics_a.boost.maximum == -8.0
         assert metrics_a.rpm.maximum == 1000.0
         assert metrics_a.afr.minimum == 14.7
         assert metrics_a.coolant_temp.maximum == 180.0
 
-        #Datalog B
+        # Datalog B
         assert metrics_b.boost.maximum == 10.0
         assert metrics_b.rpm.maximum == 3000.0
         assert metrics_b.afr.minimum == 12.0
         assert metrics_b.coolant_temp.maximum == 190.0
-
-
-
-     

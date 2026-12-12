@@ -3,10 +3,10 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
 from backend.app.database.models import Base
+from backend.app.database.repositories.datalog import DatalogRepository
 from backend.app.models.datalog import Datalog
 from backend.app.services.ingestion.metadata import DatalogMetadata
 from backend.app.services.persistence.datalog import DatalogPersistenceService
-from backend.app.database.repositories.datalog import DatalogRepository
 
 
 def test_persist_datalog_metadata():
@@ -30,7 +30,7 @@ def test_persist_datalog_metadata():
     with Session(engine) as session:
         repository = DatalogRepository(session)
         service = DatalogPersistenceService(repository)
-        
+
         persisted = service.persist(datalog)
 
         assert persisted.filename == "test_datalog.csv"
@@ -39,6 +39,7 @@ def test_persist_datalog_metadata():
         assert persisted.vehicle == "2021 USDM WRX MT CCF Gen2"
         assert persisted.reflash_tune == "Stage1+BigSF 93 v400.ptm"
         assert persisted.realtime_tune == "Stage1+BigSF 93 v400.ptm"
+
 
 def test_persist_datalog_telemetry():
     telemetry = pd.DataFrame(
@@ -100,6 +101,7 @@ def test_persist_datalog_telemetry():
         assert second_sample.coolant_temp == 191.0
         assert second_sample.boost == -8.2
 
+
 def test_retrieve_datalog():
     telemetry = pd.DataFrame(
         [
@@ -114,7 +116,7 @@ def test_retrieve_datalog():
                 "rpm": 1200.0,
                 "speed": 5.0,
                 "boost": -8.2,
-            }
+            },
         ]
     )
 
@@ -164,6 +166,7 @@ def test_retrieve_datalog():
         assert retrieved.telemetry.iloc[1]["timestamp"] == 0.055
         assert retrieved.telemetry.iloc[1]["rpm"] == 1200.0
         assert retrieved.telemetry.iloc[1]["boost"] == -8.2
+
 
 def test_persist_and_retrieve_preserves_all_telemetry_fields():
     telemetry = pd.DataFrame(
@@ -238,17 +241,15 @@ def test_persist_and_retrieve_preserves_all_telemetry_fields():
         assert sample["load"] == 0.35
         assert sample["oil_temp"] == 185.0
 
+
 def test_retrieve_datalog_returns_none_when_not_found():
-        engine = create_engine("sqlite:///:memory:")
-        Base.metadata.create_all(engine)
+    engine = create_engine("sqlite:///:memory:")
+    Base.metadata.create_all(engine)
 
-        with Session(engine) as session:
-            repository = DatalogRepository(session)
-            service = DatalogPersistenceService(repository)
+    with Session(engine) as session:
+        repository = DatalogRepository(session)
+        service = DatalogPersistenceService(repository)
 
-            result = service.retrieve(9999)
+        result = service.retrieve(9999)
 
-            assert result is None
-
-
-
+        assert result is None

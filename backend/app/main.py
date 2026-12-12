@@ -13,11 +13,14 @@ app.include_router(datalog_router)
 
 @app.get("/")
 async def root():
-    return {"message": "Welcome to the Accessport Telemetry Analyzer API",
-            "name": "Accessport Telemetry Analyzer",
-            "version": "0.1.0",
-            "status": "online",
-            }
+    return {
+        "message": "Welcome to the Accessport Telemetry Analyzer API",
+        "name": "Accessport Telemetry Analyzer",
+        "version": "0.1.0",
+        "status": "online",
+    }
+
+
 @app.get("/health")
 async def health_check():
     return {"status": "healthy"}

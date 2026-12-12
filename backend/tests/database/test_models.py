@@ -1,4 +1,3 @@
-from datetime import datetime
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
@@ -84,6 +83,7 @@ def test_telemetry_sample_datalog_id_defaults_to_none():
 
     assert sample.datalog_id is None
 
+
 def test_datalog_can_have_multiple_telemetry_samples():
     datalog = DatalogModel(filename="datalog57.csv")
 
@@ -91,9 +91,7 @@ def test_datalog_can_have_multiple_telemetry_samples():
     sample_2 = TelemetrySampleModel(timestamp=2.0)
     sample_3 = TelemetrySampleModel(timestamp=3.0)
 
-    datalog.telemetry_samples.extend(
-        [sample_1, sample_2, sample_3]
-    )
+    datalog.telemetry_samples.extend([sample_1, sample_2, sample_3])
 
     assert len(datalog.telemetry_samples) == 3
     assert sample_1.datalog is datalog

@@ -12,6 +12,7 @@ import pandas as pd
 
 class ParseError(Exception):
     """Raised when CSV parsing fails."""
+
     pass
 
 
@@ -93,5 +94,3 @@ def _extract_metadata(df: pd.DataFrame) -> dict:
             break
 
     return metadata
-
-

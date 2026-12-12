@@ -1,4 +1,3 @@
-
 import re
 from dataclasses import dataclass
 
@@ -11,10 +10,9 @@ class DatalogMetadata:
     reflash_tune: str | None = None
     realtime_tune: str | None = None
 
+
 def parse_metadata(ap_info: str) -> "DatalogMetadata":
     segments = _extract_segments(ap_info)
-
-    
 
     if not segments:
         return DatalogMetadata()
@@ -30,7 +28,7 @@ def parse_metadata(ap_info: str) -> "DatalogMetadata":
         else:
             metadata.accessport_model = segments[0]
 
-    #Vehicle
+    # Vehicle
     if len(segments) >= 2:
         metadata.vehicle = segments[1]
 
@@ -50,6 +48,7 @@ def parse_metadata(ap_info: str) -> "DatalogMetadata":
 
     return metadata
 
+
 def _extract_segments(ap_info: str):
     """Extract bracketed metadata segments from an AP Info header."""
     segments = re.findall(r"\[(.*?)\]", ap_info)
@@ -57,5 +56,5 @@ def _extract_segments(ap_info: str):
     if len(segments) >= 4:
         combine_tunes = f"{segments[2]} - {segments[3]}"
         return segments[:2] + [combine_tunes]
-    
+
     return segments

@@ -4,11 +4,17 @@ Validator for COBB Accessport telemetry data.
 Validates data quality and required columns.
 """
 
+import numpy as np
 import pandas as pd
+
+from backend.app.services.ingestion.normalizer import (
+    COLUMN_NAME_MAPPING,
+)
 
 
 class ValidationError(Exception):
     """Raised when telemetry data validation fails."""
+
     pass
 
 
@@ -32,97 +38,74 @@ OPTIONAL_COLUMNS = {
     "ignition timing (°)",
 }
 
-NUMERIC_COLUMNS = {
-    "time (sec)",
-    "rpm (rpm)",
-    "vehicle speed (mph)",
-    "coolant temp (f)",
-    "boost (psi)",
-    "boost extended (psi)",
-    "af sens 1 ratio (afr)",
-    "intake temp (f)",
-    "throttle pos (%)",
-    "fuel pressure (psi)",
-    "man abs press (psi)",
-    "ignition timing (°)",
-}
+NUMERIC_COLUMNS = set(COLUMN_NAME_MAPPING)
+
+MIN_TELEMETRY_ROWS = 10
+MAX_TELEMETRY_ROWS = 20_000
 
 
 def validate_telemetry(df: pd.DataFrame) -> bool:
-    """
-    Validate telemetry DataFrame for data quality and required columns.
+    """Validate telemetry data quality and required columns."""
 
-    Args:
-        df: DataFrame from parser.parse_log()
-
-    Returns:
-        True if valid
-
-    Raises:
-        ValidationError: If validation fails
-    """
-    # Check if dataframe is empty
     if df.empty:
         raise ValidationError("Telemetry data is empty")
 
-    # Check for minimum row count
-    if len(df) < 10:
-        raise ValidationError(f"Telemetry has only {len(df)} rows, need at least 10")
+    if len(df) < MIN_TELEMETRY_ROWS:
+        raise ValidationError(
+            f"Telemetry has only {len(df)} rows, need at least {MIN_TELEMETRY_ROWS}"
+        )
 
-    # Validate required columns exist
+    if len(df) > MAX_TELEMETRY_ROWS:
+        raise ValidationError(
+            f"Telemetry exceeds the maximum of {MAX_TELEMETRY_ROWS} rows"
+        )
+
     _validate_required_columns(df)
-
-    # Validate data integrity
     _validate_data_integrity(df)
-
-    # Validate numeric columns
     _validate_numeric_columns(df)
 
     return True
 
 
 def _validate_required_columns(df: pd.DataFrame) -> None:
-    """
-    Check that all required columns exist in the dataframe.
+    """Check that all required telemetry columns exist."""
 
-    Column names are case-insensitive.
+    normalized_columns = [col.lower().strip() for col in df.columns]
 
-    Args:
-        df: DataFrame to validate
+    if len(normalized_columns) != len(set(normalized_columns)):
+        raise ValidationError("Telemetry contains duplicate column names")
 
-    Raises:
-        ValidationError: If required columns are missing
-    """
-    # Convert column names to lowercase for comparison
-    df_columns_lower = {col.lower() for col in df.columns}
-
-    # Find missing required columns
-    missing = REQUIRED_COLUMNS - df_columns_lower
+    missing = REQUIRED_COLUMNS - set(normalized_columns)
 
     if missing:
-        raise ValidationError(
-            f"Missing required columns: {', '.join(sorted(missing))}"
-        )
+        raise ValidationError(f"Missing required columns: {', '.join(sorted(missing))}")
 
 
 def _validate_data_integrity(df: pd.DataFrame) -> None:
-    """
-    Validate data values and integrity.
+    """Validate missing values in critical telemetry columns."""
 
-    Checks for:
-    - NaN values in critical columns
-
-    Raises:
-        ValidationError: If data integrity issues found
-    """
-
-    # check for completely empty rows
     empty_rows = df.isna().all(axis=1).sum()
 
     if empty_rows > 0:
-        raise ValidationError(
-            f"Found {empty_rows} completely empty rows"
-         )
+        raise ValidationError(f"Found {empty_rows} completely empty rows")
+
+    df_columns_by_lower = {col.lower().strip(): col for col in df.columns}
+
+    for column in REQUIRED_COLUMNS:
+        actual_column = df_columns_by_lower[column]
+
+        nan_count = df[actual_column].isna().sum()
+        nan_percentage = (nan_count / len(df)) * 100
+
+        if nan_percentage > 50:
+            raise ValidationError(
+                f"Column '{actual_column}' has {nan_percentage:.1f}% missing values"
+            )
+
+    timestamp_column = df_columns_by_lower["time (sec)"]
+
+    if df[timestamp_column].isna().any():
+        raise ValidationError("Telemetry timestamps cannot contain missing values")
 
     critical_columns = {
         "time (sec)",
@@ -131,9 +114,7 @@ def _validate_data_integrity(df: pd.DataFrame) -> None:
         "coolant temp (f)",
     }
 
-    df_columns_by_lower = {
-        col.lower(): col for col in df.columns
-    }
+    df_columns_by_lower = {col.lower(): col for col in df.columns}
 
     # Check critical columns for excessive NaN values
     # (allow some missing data, but not too much)
@@ -145,42 +126,16 @@ def _validate_data_integrity(df: pd.DataFrame) -> None:
 
         if nan_percentage > 50:
             raise ValidationError(
-                f"Column '{actual_column}' has "
-                f"{nan_percentage:.1f}% missing values"
+                f"Column '{actual_column}' has {nan_percentage:.1f}% missing values"
             )
 
 
 def _validate_numeric_columns(df: pd.DataFrame) -> None:
-    """
-    Validate that numeric telemetry columns contain valid numeric values.
+    """Reject invalid and infinite numeric telemetry values."""
 
-    Args:
-        df: DataFrame to validate
+    df_columns_by_lower = {col.lower().strip(): col for col in df.columns}
 
-    Raises:
-        ValidationError: If a numeric column contains invalid values
-    """
-
-    numeric_columns = {
-        "time (sec)",
-        "rpm (rpm)",
-        "vehicle speed (mph)",
-        "coolant temp (f)",
-        "boost (psi)",
-        "boost extended (psi)",
-        "af sens 1 ratio (afr)",
-        "intake temp (f)",
-        "throttle pos (%)",
-        "fuel pressure (psi)",
-        "man abs press (psi)",
-        "ignition timing (°)",
-    }
-
-    df_columns_by_lower = {
-        col.lower(): col for col in df.columns
-    }
-
-    for column in numeric_columns:
+    for column in NUMERIC_COLUMNS:
         if column not in df_columns_by_lower:
             continue
 
@@ -191,12 +146,14 @@ def _validate_numeric_columns(df: pd.DataFrame) -> None:
             errors="coerce",
         )
 
-        invalid_values = (
-            converted.isna() &
-            df[actual_column].notna()
-        )
+        invalid_values = converted.isna() & df[actual_column].notna()
 
         if invalid_values.any():
             raise ValidationError(
                 f"Column '{actual_column}' contains invalid numeric values"
+            )
+
+        if np.isinf(converted.dropna()).any():
+            raise ValidationError(
+                f"Column '{actual_column}' contains non-finite numeric values"
             )

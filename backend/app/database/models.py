@@ -2,16 +2,17 @@
 SQLAlchemy database models for Accessport telemetry
 """
 
-
 from datetime import datetime, timezone
 
 from sqlalchemy import DateTime, Float, ForeignKey, Integer, String
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
+
 class Base(DeclarativeBase):
     """Base class for all database models."""
 
     pass
+
 
 class DatalogModel(Base):
     """Database representation of an Accessport datalog"""
@@ -35,14 +36,13 @@ class DatalogModel(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         default=lambda: datetime.now(timezone.utc),
-        
     )
 
     telemetry_samples: Mapped[list["TelemetrySampleModel"]] = relationship(
-    back_populates="datalog",
-    cascade="all, delete-orphan",
-
+        back_populates="datalog",
+        cascade="all, delete-orphan",
     )
+
 
 class TelemetrySampleModel(Base):
     """Database representation of a single telemetry sample"""
@@ -53,7 +53,7 @@ class TelemetrySampleModel(Base):
         Integer,
         primary_key=True,
         autoincrement=True,
-    ) 
+    )
 
     datalog_id: Mapped[int] = mapped_column(
         ForeignKey("datalogs.id"),

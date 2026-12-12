@@ -1,12 +1,17 @@
+from pathlib import Path
+
+import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, func, select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
-import pytest
 
-from backend.app.database.models import Base, DatalogModel, TelemetrySampleModel
+from backend.app.api import datalog as datalog_api
 from backend.app.database.database import get_db
+from backend.app.database.models import Base, DatalogModel, TelemetrySampleModel
 from backend.app.main import app
+
 
 @pytest.fixture
 def test_db():
@@ -14,12 +19,13 @@ def test_db():
         "sqlite:///:memory:",
         connect_args={"check_same_thread": False},
         poolclass=StaticPool,
-        )
+    )
     Base.metadata.create_all(test_engine)
 
     yield test_engine
 
     test_engine.dispose()
+
 
 def override_get_db(test_db):
     def _get_db():
@@ -28,7 +34,9 @@ def override_get_db(test_db):
 
     return _get_db
 
+
 client = TestClient(app)
+
 
 def test_health_check():
 
@@ -36,6 +44,7 @@ def test_health_check():
 
     assert response.status_code == 200
     assert response.json() == {"status": "healthy"}
+
 
 def test_get_datalogs(test_db):
     app.dependency_overrides[get_db] = override_get_db(test_db)
@@ -45,6 +54,7 @@ def test_get_datalogs(test_db):
     assert response.json() == []
 
     app.dependency_overrides.clear()
+
 
 def test_get_datalogs_returns_datalogs(test_db):
     app.dependency_overrides[get_db] = override_get_db(test_db)
@@ -67,13 +77,14 @@ def test_get_datalogs_returns_datalogs(test_db):
 
     data = response.json()
 
-    assert len(data)  == 2
+    assert len(data) == 2
     assert data[0]["filename"] == "datalog1.csv"
     assert data[0]["vehicle"] == "2021 USDM WRX"
     assert data[1]["filename"] == "datalog2.csv"
     assert data[1]["vehicle"] == "2021 USDM WRX"
 
     app.dependency_overrides.clear()
+
 
 def test_get_datalog_by_id(test_db):
     app.dependency_overrides[get_db] = override_get_db(test_db)
@@ -99,6 +110,7 @@ def test_get_datalog_by_id(test_db):
 
     app.dependency_overrides.clear()
 
+
 def test_get_datalog_by_id_not_found(test_db):
     app.dependency_overrides[get_db] = override_get_db(test_db)
 
@@ -108,6 +120,7 @@ def test_get_datalog_by_id_not_found(test_db):
     assert response.json() == {"detail": "Datalog not found"}
 
     app.dependency_overrides.clear()
+
 
 def test_get_datalog_telemetry(test_db):
     """Test retrieving telemetry samples for a datalog."""
@@ -146,9 +159,7 @@ def test_get_datalog_telemetry(test_db):
             datalog_id = datalog.id
 
         with TestClient(app) as client:
-            response = client.get(
-                f"/api/logs/{datalog_id}/telemetry"
-            )
+            response = client.get(f"/api/logs/{datalog_id}/telemetry")
 
             assert response.status_code == 200
 
@@ -174,10 +185,11 @@ def test_get_datalog_telemetry(test_db):
             assert samples[1]["rpm"] == 3000
             assert samples[1]["speed"] == 35
             assert samples[1]["coolant_temp"] == 191
-            assert samples[1]["boost"] == 14.0  
+            assert samples[1]["boost"] == 14.0
 
     finally:
         app.dependency_overrides.clear()
+
 
 def test_get_datalog_telemetry_not_found(test_db):
     """Test retrieving telemetry for a nonexisting datalog."""
@@ -186,9 +198,7 @@ def test_get_datalog_telemetry_not_found(test_db):
 
     try:
         with TestClient(app) as client:
-            response = client.get(
-                "/api/logs/999/telemetry"
-            )
+            response = client.get("/api/logs/999/telemetry")
 
             assert response.status_code == 404
             assert response.json()["detail"] == "Datalog not found"
@@ -198,29 +208,30 @@ def test_get_datalog_telemetry_not_found(test_db):
 
 
 def test_delete_datalog(test_db):
-        app.dependency_overrides[get_db] = override_get_db(test_db)
+    app.dependency_overrides[get_db] = override_get_db(test_db)
 
-        with TestClient(app) as client:
-            datalog = DatalogModel(
-                filename="delete_test.csv",
-                accessport_model="AP3-SUB-004",
-                firmware_version="1.7.6.0-28208",
-                vehicle="2021 US WRX",
-            )
+    with TestClient(app) as client:
+        datalog = DatalogModel(
+            filename="delete_test.csv",
+            accessport_model="AP3-SUB-004",
+            firmware_version="1.7.6.0-28208",
+            vehicle="2021 US WRX",
+        )
 
-            with Session(test_db) as session:
-                session.add(datalog)
-                session.commit()
-                datalog_id = datalog.id
+        with Session(test_db) as session:
+            session.add(datalog)
+            session.commit()
+            datalog_id = datalog.id
 
-            response = client.delete(f"/api/logs/{datalog_id}")
+        response = client.delete(f"/api/logs/{datalog_id}")
 
-            assert response.status_code == 200
-            assert response.json() == {"detail": "Datalog deleted"}
+        assert response.status_code == 200
+        assert response.json() == {"detail": "Datalog deleted"}
 
-            response = client.get(f"/api/logs/{datalog_id}")
+        response = client.get(f"/api/logs/{datalog_id}")
 
-            assert response.status_code == 404
+        assert response.status_code == 404
+
 
 def test_delete_datalog_not_found(test_db):
     app.dependency_overrides[get_db] = override_get_db(test_db)
@@ -230,6 +241,7 @@ def test_delete_datalog_not_found(test_db):
 
         assert response.status_code == 404
         assert response.json() == {"detail": "Datalog not found"}
+
 
 def test_delete_datalog_cascades_telemetry_samples(test_db):
     app.dependency_overrides[get_db] = override_get_db(test_db)
@@ -288,6 +300,7 @@ def test_delete_datalog_cascades_telemetry_samples(test_db):
         assert deleted_sample_1 is None
         assert deleted_sample_2 is None
 
+
 def test_upload_datalog(test_db):
     """Test uploading a valid COBB Accessport datalog."""
 
@@ -318,6 +331,7 @@ def test_upload_datalog(test_db):
     finally:
         app.dependency_overrides.clear()
 
+
 def test_upload_empty_csv_returns_422(test_db):
     """Test uploading an empty CSV returns a 422 error."""
 
@@ -342,6 +356,7 @@ def test_upload_empty_csv_returns_422(test_db):
     finally:
         app.dependency_overrides.clear()
 
+
 def test_upload_insufficient_datalog_returns_422(test_db):
     """Test uploading a CSV with too few telemetry rows returns 422."""
 
@@ -357,7 +372,6 @@ def test_upload_insufficient_datalog_returns_422(test_db):
                         (
                             "time (sec), (RPM), Vehicle Speed (mph), Coolant Temp (F)\n"
                             "0,800,0,190\n"
-
                         ),
                         "test/csv",
                     ),
@@ -371,6 +385,7 @@ def test_upload_insufficient_datalog_returns_422(test_db):
 
     finally:
         app.dependency_overrides.clear()
+
 
 def test_upload_invalid_file_type_returns_422(test_db):
     """Test that uploading a non-CSV file return 422."""
@@ -398,9 +413,7 @@ def test_upload_invalid_file_type_returns_422(test_db):
                             "9,1700,9,194\n"
                         ),
                         "text/plain",
-
                     ),
-
                 },
             )
 
@@ -409,6 +422,7 @@ def test_upload_invalid_file_type_returns_422(test_db):
 
     finally:
         app.dependency_overrides.clear()
+
 
 def test_get_datalog_telemetry_pagination(test_db):
     """Test retrieving telemetry samples for a datalog with pagination."""
@@ -422,30 +436,28 @@ def test_get_datalog_telemetry_pagination(test_db):
         )
 
         samples = [
-                    TelemetrySampleModel(
-                        timestamp=float(i),
-                        rpm=2000 + i * 100,
-                        speed=20 + i,
-                        coolant_temp=190 + i,
-                        boost=10.0 + i * 0.5,
-                        datalog=datalog,
-                    )
-                    for i in range(1, 21)
-                ]
-        
-        with Session(test_db) as session:
-                # Add a datalog and 20 telemetry samples to the test database
-                session.add(datalog)
-                session.add_all(samples)
-                session.commit()
+            TelemetrySampleModel(
+                timestamp=float(i),
+                rpm=2000 + i * 100,
+                speed=20 + i,
+                coolant_temp=190 + i,
+                boost=10.0 + i * 0.5,
+                datalog=datalog,
+            )
+            for i in range(1, 21)
+        ]
 
-                datalog_id = datalog.id
+        with Session(test_db) as session:
+            # Add a datalog and 20 telemetry samples to the test database
+            session.add(datalog)
+            session.add_all(samples)
+            session.commit()
+
+            datalog_id = datalog.id
 
         with TestClient(app) as client:
             # testClient communicaties with the FastAPI app, which uses the overridden get_db dependency to use the test database
-            response = client.get(
-                f"/api/logs/{datalog_id}/telemetry?limit=2&offset=2"
-            )
+            response = client.get(f"/api/logs/{datalog_id}/telemetry?limit=2&offset=2")
             assert response.status_code == 200
 
             data = response.json()
@@ -460,8 +472,9 @@ def test_get_datalog_telemetry_pagination(test_db):
             assert samples[0]["timestamp"] == 3.0
             assert samples[1]["timestamp"] == 4.0
 
-    finally: 
+    finally:
         app.dependency_overrides.clear()
+
 
 def test_get_datalog_telemetry_invalid_limit(test_db):
     """Reject telemetry requests with an invalid limit."""
@@ -472,19 +485,18 @@ def test_get_datalog_telemetry_invalid_limit(test_db):
         datalog = DatalogModel(
             filename="telemetry_invalid_limit_test.csv",
             vehicle="2021 USDM WRX",
-
         )
-        with Session(test_db) as session: 
-            #establish a datalog in the test database
+        with Session(test_db) as session:
+            # establish a datalog in the test database
             session.add(datalog)
             session.commit()
 
             datalog_id = datalog.id
 
         with TestClient(app) as client:
-            #testClient communicates with the FastAPI app, which uses the overridden get_db dependency to use the test database
+            # testClient communicates with the FastAPI app, which uses the overridden get_db dependency to use the test database
             response = client.get(
-                #get telemetry samples for the datalog with an invalid limit of 0 from api route base + /api/logs/ + datalog id
+                # get telemetry samples for the datalog with an invalid limit of 0 from api route base + /api/logs/ + datalog id
                 f"/api/logs/{datalog_id}/telemetry?limit=0"
             )
 
@@ -495,7 +507,7 @@ def test_get_datalog_telemetry_invalid_limit(test_db):
             assert errors[0]["loc"] == ["query", "limit"]
             assert errors[0]["type"] == "greater_than_equal"
 
-    finally: # close the dependency override to avoid affecting other tests
+    finally:  # close the dependency override to avoid affecting other tests
         app.dependency_overrides.clear()
 
 
@@ -552,9 +564,7 @@ def test_get_datalog_telemetry_invalid_offset(test_db):
             datalog_id = datalog.id
 
         with TestClient(app) as client:
-            response = client.get(
-                f"/api/logs/{datalog_id}/telemetry?offset=-1"
-            )
+            response = client.get(f"/api/logs/{datalog_id}/telemetry?offset=-1")
 
             assert response.status_code == 422
             errors = response.json()["detail"]
@@ -565,8 +575,9 @@ def test_get_datalog_telemetry_invalid_offset(test_db):
     finally:
         app.dependency_overrides.clear()
 
+
 def test_get_datalog_telemetry_offset_beyond_records(test_db):
-    """Test retrieving telemetry samples with an offset beyond the valid range of records """
+    """Test retrieving telemetry samples with an offset beyond the valid range of records"""
 
     app.dependency_overrides[get_db] = override_get_db(test_db)
 
@@ -598,9 +609,7 @@ def test_get_datalog_telemetry_offset_beyond_records(test_db):
 
         with TestClient(app) as client:
             # Request telemetry samples with an offset beyond the number of available records
-            response = client.get(
-                f"/api/logs/{datalog_id}/telemetry?limit=2&offset=10"
-            )
+            response = client.get(f"/api/logs/{datalog_id}/telemetry?limit=2&offset=10")
 
             assert response.status_code == 200
 
@@ -613,6 +622,7 @@ def test_get_datalog_telemetry_offset_beyond_records(test_db):
 
     finally:
         app.dependency_overrides.clear()
+
 
 def test_get_datalog_telemetry_no_samples(test_db):
     """Return an empty page for an existing datalog without samples."""
@@ -632,9 +642,7 @@ def test_get_datalog_telemetry_no_samples(test_db):
             datalog_id = datalog.id
 
         with TestClient(app) as client:
-            response = client.get(
-                f"/api/logs/{datalog_id}/telemetry"
-            )
+            response = client.get(f"/api/logs/{datalog_id}/telemetry")
 
             assert response.status_code == 200
 
@@ -647,6 +655,7 @@ def test_get_datalog_telemetry_no_samples(test_db):
 
     finally:
         app.dependency_overrides.clear()
+
 
 @pytest.mark.parametrize(
     "total, limit, offset, expected_timestamps",
@@ -714,12 +723,12 @@ def test_get_datalog_telemetry_page_boundaries(
             assert len(data["samples"]) == len(expected_timestamps)
 
             assert [
-                sample["timestamp"]
-                for sample in data["samples"]
+                sample["timestamp"] for sample in data["samples"]
             ] == expected_timestamps
 
     finally:
         app.dependency_overrides.clear()
+
 
 def test_get_datalog_telemetry_isolated_by_datalog_id(test_db):
     """Verify telemetry pages and totals are isolated by datalog."""
@@ -775,14 +784,9 @@ def test_get_datalog_telemetry_isolated_by_datalog_id(test_db):
             assert data_a["limit"] == 2
             assert data_a["offset"] == 1
 
-            assert [
-                sample["timestamp"]
-                for sample in data_a["samples"]
-            ] == [2.0, 3.0]
+            assert [sample["timestamp"] for sample in data_a["samples"]] == [2.0, 3.0]
 
-            response_b = client.get(
-                f"/api/logs/{datalog_b_id}/telemetry"
-            )
+            response_b = client.get(f"/api/logs/{datalog_b_id}/telemetry")
 
             assert response_b.status_code == 200
 
@@ -792,13 +796,15 @@ def test_get_datalog_telemetry_isolated_by_datalog_id(test_db):
             assert data_b["limit"] == 100
             assert data_b["offset"] == 0
 
-            assert [
-                sample["timestamp"]
-                for sample in data_b["samples"]
-            ] == [101.0, 102.0, 103.0]
+            assert [sample["timestamp"] for sample in data_b["samples"]] == [
+                101.0,
+                102.0,
+                103.0,
+            ]
 
     finally:
         app.dependency_overrides.clear()
+
 
 def test_get_datalog_telemetry_duplicate_timestamps(test_db):
     """Verify stable pagination when samples share timestamps."""
@@ -863,18 +869,13 @@ def test_get_datalog_telemetry_duplicate_timestamps(test_db):
             assert len(page_1["samples"]) == 2
             assert len(page_2["samples"]) == 2
 
-            assert [
-                sample["rpm"]
-                for sample in page_1["samples"]
-            ] == [2000, 2100]
+            assert [sample["rpm"] for sample in page_1["samples"]] == [2000, 2100]
 
-            assert [
-                sample["rpm"]
-                for sample in page_2["samples"]
-            ] == [2200, 2300]
+            assert [sample["rpm"] for sample in page_2["samples"]] == [2200, 2300]
 
     finally:
         app.dependency_overrides.clear()
+
 
 def test_get_datalog_metrics(test_db):
     """Test retrieving aggregated telemetry metrics for a datalog."""
@@ -904,7 +905,7 @@ def test_get_datalog_metrics(test_db):
             afr=12.0,
             coolant_temp=200,
             datalog=datalog,
-       )
+        )
 
         with Session(test_db) as session:
             session.add(datalog)
@@ -914,9 +915,7 @@ def test_get_datalog_metrics(test_db):
             datalog_id = datalog.id
 
         with TestClient(app) as client:
-            response = client.get(
-                f"/api/logs/{datalog_id}/metrics"
-            )
+            response = client.get(f"/api/logs/{datalog_id}/metrics")
 
             assert response.status_code == 200
 
@@ -960,9 +959,7 @@ def test_get_datalog_metrics_not_found(test_db):
             response = client.get("/api/logs/999/metrics")
 
             assert response.status_code == 404
-            assert response.json() == {
-                "detail": "Datalog not found"
-            }
+            assert response.json() == {"detail": "Datalog not found"}
 
     finally:
         app.dependency_overrides.clear()
@@ -979,7 +976,6 @@ def test_get_datalog_metrics_no_samples(test_db):
             vehicle="2021 USDM WRX",
         )
 
-
         with Session(test_db) as session:
             session.add(datalog)
             session.commit()
@@ -987,10 +983,7 @@ def test_get_datalog_metrics_no_samples(test_db):
             datalog_id = datalog.id
 
         with TestClient(app) as client:
-            response = client.get(
-                f"/api/logs/{datalog_id}/metrics"
-
-            )
+            response = client.get(f"/api/logs/{datalog_id}/metrics")
 
             assert response.status_code == 200
 
@@ -1006,6 +999,228 @@ def test_get_datalog_metrics_no_samples(test_db):
             assert data["rpm"] == expected_statistics
             assert data["afr"] == expected_statistics
             assert data["coolant_temp"] == expected_statistics
-            
+
     finally:
         app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def upload_test_client(test_db):
+    app.dependency_overrides[get_db] = override_get_db(test_db)
+
+    try:
+        with TestClient(app) as test_client:
+            yield test_client
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+
+
+def create_upload_csv(
+    timestamp="0.1",
+    boost="5.0",
+    oil_temp="210.0",
+):
+    header = (
+        "Time (sec),RPM (RPM),Vehicle Speed (mph),"
+        "Coolant Temp (F),Boost (psi),Oil Temp (F)\n"
+    )
+
+    rows = [f"{timestamp},2500,35,190,{boost},{oil_temp}\n" for _ in range(10)]
+
+    return (header + "".join(rows)).encode("ascii")
+
+
+def assert_empty_database(test_db):
+    with Session(test_db) as session:
+        datalog_count = session.scalar(select(func.count()).select_from(DatalogModel))
+
+        sample_count = session.scalar(
+            select(func.count()).select_from(TelemetrySampleModel)
+        )
+
+        assert datalog_count == 0
+        assert sample_count == 0
+
+
+def test_upload_exceeds_size_limit(
+    upload_test_client,
+    test_db,
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        datalog_api,
+        "MAX_UPLOAD_BYTES",
+        100,
+    )
+
+    response = upload_test_client.post(
+        "/api/logs/upload",
+        files={
+            "file": (
+                "oversized.csv",
+                b"x" * 101,
+                "text/csv",
+            )
+        },
+    )
+
+    assert response.status_code == 413
+
+    assert_empty_database(test_db)
+
+
+@pytest.mark.parametrize(
+    "csv_data",
+    [
+        create_upload_csv(timestamp=""),
+        create_upload_csv(boost="inf"),
+        create_upload_csv(oil_temp="-inf"),
+        create_upload_csv(oil_temp="invalid"),
+    ],
+)
+def test_upload_invalid_telemetry(
+    upload_test_client,
+    test_db,
+    csv_data,
+):
+    response = upload_test_client.post(
+        "/api/logs/upload",
+        files={
+            "file": (
+                "invalid.csv",
+                csv_data,
+                "text/csv",
+            )
+        },
+    )
+
+    assert response.status_code == 422
+
+    assert_empty_database(test_db)
+
+
+def test_upload_missing_optional_values(
+    upload_test_client,
+    test_db,
+):
+    response = upload_test_client.post(
+        "/api/logs/upload",
+        files={
+            "file": (
+                "missing_optional.csv",
+                create_upload_csv(boost=""),
+                "text/csv",
+            )
+        },
+    )
+
+    assert response.status_code == 200
+
+    datalog_id = response.json()["id"]
+
+    response = upload_test_client.get(f"/api/logs/{datalog_id}/telemetry")
+
+    assert response.status_code == 200
+
+    samples = response.json()["samples"]
+
+    assert len(samples) == 10
+    assert all(sample["boost"] is None for sample in samples)
+
+    with Session(test_db) as session:
+        samples = session.scalars(
+            select(TelemetrySampleModel).where(
+                TelemetrySampleModel.datalog_id == datalog_id
+            )
+        ).all()
+
+        assert len(samples) == 10
+        assert all(sample.boost is None for sample in samples)
+
+
+def test_upload_rolls_back_failed_persistence(
+    upload_test_client,
+    test_db,
+    monkeypatch,
+):
+    def fail_after_insert(self, datalog):
+        partial_datalog = self.repository.create(
+            DatalogModel(filename="partial_insert.csv")
+        )
+
+        assert partial_datalog.id is not None
+
+        raise SQLAlchemyError("Simulated persistence failure")
+
+    monkeypatch.setattr(
+        datalog_api.DatalogPersistenceService,
+        "persist",
+        fail_after_insert,
+    )
+
+    response = upload_test_client.post(
+        "/api/logs/upload",
+        files={
+            "file": (
+                "rollback.csv",
+                create_upload_csv(),
+                "text/csv",
+            )
+        },
+    )
+
+    assert response.status_code == 500
+
+    assert response.json() == {"detail": "Failed to persist datalog"}
+
+    assert_empty_database(test_db)
+
+
+@pytest.mark.parametrize("should_fail", [False, True])
+def test_upload_cleans_up_temporary_file(
+    upload_test_client,
+    monkeypatch,
+    should_fail,
+):
+    captured_paths = []
+
+    original_ingest = datalog_api.DatalogIngestionService.ingest
+
+    def capture_ingest(self, file_path, filename):
+        path = Path(file_path)
+
+        assert path.exists()
+
+        captured_paths.append(path)
+
+        if should_fail:
+            raise datalog_api.ValidationError("Simulated validation failure")
+
+        return original_ingest(
+            self,
+            file_path,
+            filename,
+        )
+
+    monkeypatch.setattr(
+        datalog_api.DatalogIngestionService,
+        "ingest",
+        capture_ingest,
+    )
+
+    response = upload_test_client.post(
+        "/api/logs/upload",
+        files={
+            "file": (
+                "cleanup.csv",
+                create_upload_csv(),
+                "text/csv",
+            )
+        },
+    )
+
+    assert response.status_code == (422 if should_fail else 200)
+
+    assert len(captured_paths) == 1
+
+    assert not captured_paths[0].exists()

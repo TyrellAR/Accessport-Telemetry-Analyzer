@@ -1,5 +1,6 @@
 from pydantic import BaseModel, ConfigDict
 
+
 class MetricsStatisticsResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -15,4 +16,3 @@ class TelemetryMetricsResponse(BaseModel):
     rpm: MetricsStatisticsResponse
     afr: MetricsStatisticsResponse
     coolant_temp: MetricsStatisticsResponse
-

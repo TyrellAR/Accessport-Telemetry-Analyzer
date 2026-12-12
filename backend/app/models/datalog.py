@@ -7,7 +7,6 @@ from pathlib import Path
 
 import pandas as pd
 
-
 from backend.app.services.ingestion.metadata import DatalogMetadata
 
 
@@ -22,7 +21,6 @@ class Datalog:
         telemetry: normalized telemetry samples
     """
 
-
     filename: str
     metadata: DatalogMetadata
     telemetry: pd.DataFrame
@@ -33,7 +31,6 @@ class Datalog:
         filename: str | Path,
         metadata: DatalogMetadata,
         telemetry: pd.DataFrame,
-
     ) -> "Datalog":
         """Create a Datalog from normalized telemetry data"""
 
@@ -42,6 +39,3 @@ class Datalog:
             metadata=metadata,
             telemetry=telemetry,
         )
-
-    
-
