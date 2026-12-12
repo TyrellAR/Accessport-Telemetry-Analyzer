@@ -4,14 +4,15 @@
 ![FastAPI](https://img.shields.io/badge/FastAPI-backend-009688?logo=fastapi&logoColor=white)
 ![React](https://img.shields.io/badge/React-frontend-61DAFB?logo=react&logoColor=black)
 ![TypeScript](https://img.shields.io/badge/TypeScript-typed-3178C6?logo=typescript&logoColor=white)
-![Local tests](https://img.shields.io/badge/local_tests-283_passed-brightgreen)
+![Automated tests](https://img.shields.io/badge/tests-292_passed-brightgreen)
 ![Frontend line coverage](https://img.shields.io/badge/frontend_line_coverage-90.34%25-brightgreen)
+[![Continuous Integration](https://github.com/TyrellAR/Accessport-Telemetry-Analyzer/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/TyrellAR/Accessport-Telemetry-Analyzer/actions/workflows/ci.yml)
 
 A full-stack automotive telemetry analysis application that transforms raw COBB Accessport CSV datalogs into structured, queryable time-series data and interactive visualizations.
 
 Built with a layered Python backend and a typed React dashboard, the project emphasizes data integrity, efficient retrieval, maintainable architecture, and automated verification.
 
-**Development status:** Core application and local quality assurance complete. Infrastructure, CI, and production deployment are next. Nine Playwright browser tests await execution on a supported Linux environment.
+**Development status:** Core application, full-stack quality assurance, and continuous integration are complete. All 292 automated tests pass, including nine Playwright browser tests executed on GitHub-hosted Linux runners. Production infrastructure, PostgreSQL integration, containerization, and cloud deployment are in progress.
 
 ## Engineering highlights
 
@@ -45,6 +46,7 @@ Built with a layered Python backend and a typed React dashboard, the project emp
 | Persistence | SQLAlchemy, SQLite |
 | Frontend | React, TypeScript, Vite, Recharts, CSS |
 | Testing | pytest, Vitest, React Testing Library, MSW, Playwright |
+| Continuous integration | GitHub Actions, Ubuntu 24.04 |
 | Tooling | Ruff, ESLint, Prettier, Git, GitHub |
 | Planned infrastructure | PostgreSQL, Alembic, Docker, GitHub Actions, cloud hosting |
 
@@ -230,8 +232,8 @@ Latest local verification: December 12, 2026. Implementation milestone: [`6f2dcf
 | --- | --- | ---: | --- |
 | Backend unit and integration | pytest | 124 | Passed |
 | Frontend unit and integration | Vitest, React Testing Library, MSW | 159 | Passed |
-| Browser end-to-end | Playwright | 9 | Discovered; execution pending |
-| **Total** | | **292** | **283 verified passing** |
+| Browser end-to-end | Playwright | 9 | Passing |
+| **Total** | | **292** | **292 verified passing** |
 
 Backend Ruff lint and format checks, frontend TypeScript checks, ESLint and production build all passed. The backend suite emitted one third-party deprecation warning.
 
@@ -288,7 +290,28 @@ To discover tests without launching a browser:
 npm run test:e2e -- --list
 ```
 
-All nine tests have been discovered successfully. Actual browser execution is pending Linux CI because the local macOS 12 environment does not support the installed Playwright Chromium version. The test and coverage badges above summarize local results; they are not live CI badges.
+All nine Playwright browser tests pass on GitHub-hosted Ubuntu 24.04 runners. Browser execution is performed in CI because the local macOS 12 development environment does not support the installed Playwright Chromium version.
+
+### Continuous integration
+
+GitHub Actions executes three independent jobs on pushes and pull requests targeting `main`, with support for manual execution.
+
+| CI job | Verification |
+|---|---|
+| Backend Quality Checks | Ruff linting, formatting, and 124 pytest tests |
+| Frontend Quality Checks | TypeScript validation, 159 Vitest tests, coverage, ESLint, and production build |
+| Playwright Browser Tests | Nine browser tests against isolated frontend and backend servers |
+
+The workflow generates four downloadable artifacts:
+
+- Backend JUnit test results.
+- Frontend HTML and LCOV coverage reports.
+- Compiled frontend production build.
+- Playwright browser test reports and available failure diagnostics.
+
+The first fully successful CI execution completed in 1 minute and 32 seconds on December 12, 2026, with all three jobs passing.
+
+The Continuous Integration badge reflects live workflow status. Test-count and coverage badges represent the most recently documented verification results.
 
 ## Development roadmap
 
@@ -300,7 +323,7 @@ All nine tests have been discovered successfully. Actual browser execution is pe
 | 4. REST API and metrics | Complete |
 | 5. Frontend dashboard | Complete |
 | 6. Testing and quality assurance | Implementation and local regression complete |
-| 7. Infrastructure and CI/CD | Next |
+| 7. Infrastructure and CI/CD | In progress |
 | 8. Production deployment | Planned |
 
 ### Version 1.0 release milestones
@@ -308,7 +331,7 @@ All nine tests have been discovered successfully. Actual browser execution is pe
 - [x] Implement ingestion, persistence, REST API and interactive dashboard.
 - [x] Establish backend and frontend automated testing and validation safeguards.
 - [x] Implement browser E2E suite.
-- [ ] Establish GitHub Actions CI and execute browser tests.
+- [x] Establish GitHub Actions CI and execute browser tests.
 - [ ] Configure PostgreSQL, Alembic migrations, environment settings and logging.
 - [ ] Containerize backend and frontend with Docker Compose.
 - [ ] Verify production security, upload restrictions and large-datalog performance.
