@@ -21,6 +21,24 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
 
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: ata_test
+          POSTGRES_PASSWORD: ata_test_password
+          POSTGRES_DB: ata_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ata_test -d ata_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      ATA_TEST_POSTGRES_URL: postgresql+psycopg://ata_test:ata_test_password@localhost:5432/ata_test
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5

@@ -26,3 +26,7 @@ typing_extensions==4.16.0
 click==8.5.0
 python-multipart==0.0.32
 uvicorn==0.54.0
+pydantic-settings==2.16.4
+psycopg==3.3.10
+psycopg-binary==3.3.10
+python-dotenv==1.2.4

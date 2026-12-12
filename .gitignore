@@ -15,3 +15,8 @@ __pycache__/
 accessport_telemetry.db
 
 coverage/
+
+# Environment configuration and secrets
+.env
+.env.*
+!.env.example
