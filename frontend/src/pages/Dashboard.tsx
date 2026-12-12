@@ -231,7 +231,7 @@ export default function Dashboard() {
                     onClick={() => handleDatalogSelect(datalog.id)}
 
                     aria-pressed={selectedDatalogId === datalog.id}
-                    disabled={deleting || uploading}
+                    disabled={isMutationPending}
                   >
                     <strong>{datalog.filename}</strong>
 
@@ -262,7 +262,7 @@ export default function Dashboard() {
               ref={fileInputRef}
               type="file"
               accept=".csv,text/csv"
-              disabled={uploading || deleting}
+              disabled={isMutationPending}
               onChange={(event) => {
                 setSelectedFile(event.target.files?.[0] ?? null);
                 setUploadSuccess(false);
@@ -271,7 +271,7 @@ export default function Dashboard() {
 
             <button
               type="submit"
-              disabled={!selectedFile || uploading || deleting}
+              disabled={!selectedFile || isMutationPending}
             >
               {uploading ? "Uploading..." : "Upload CSV"}
             </button>
@@ -298,7 +298,7 @@ export default function Dashboard() {
                 className="delete-datalog-button"
                 type="button"
                 onClick={handleDeleteDatalog}
-                disabled={deleting || uploading}
+                disabled={isMutationPending}
               >
                 {deleting ? "Deleting..." : "Delete datalog"}
               </button>
