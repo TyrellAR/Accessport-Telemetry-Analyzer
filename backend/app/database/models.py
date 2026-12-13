@@ -25,13 +25,13 @@ class DatalogModel(Base):
         autoincrement=True,
     )
 
-    filename: Mapped[str] = mapped_column(String[255])
+    filename: Mapped[str] = mapped_column(String(255))
 
-    accessport_model: Mapped[str | None] = mapped_column(String[100])
-    firmware_version: Mapped[str | None] = mapped_column(String[100])
-    vehicle: Mapped[str | None] = mapped_column(String[255])
-    reflash_tune: Mapped[str | None] = mapped_column(String[255])
-    realtime_tune: Mapped[str | None] = mapped_column(String[255])
+    accessport_model: Mapped[str | None] = mapped_column(String(100))
+    firmware_version: Mapped[str | None] = mapped_column(String(100))
+    vehicle: Mapped[str | None] = mapped_column(String(255))
+    reflash_tune: Mapped[str | None] = mapped_column(String(255))
+    realtime_tune: Mapped[str | None] = mapped_column(String(255))
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
