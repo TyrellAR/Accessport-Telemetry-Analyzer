@@ -1,0 +1,117 @@
+
+name: ata
+
+x-backend-image: &backend-image
+  image: ata-backend:0.1.0
+  build:
+    context: .
+    dockerfile: backend/Dockerfile
+
+x-backend-environment: &backend-environment
+  APP_NAME: ${APP_NAME:-Accessport Telemetry Analyzer}
+  APP_VERSION: ${APP_VERSION:-0.1.0}
+  APP_ENV: production
+  DEBUG: "false"
+  DATABASE_ECHO: "false"
+  DATABASE_URL: "postgresql+psycopg://${POSTGRES_USER:?Required}@db:5432/${POSTGRES_DB:?Required}"
+  DATABASE_POOL_SIZE: ${DATABASE_POOL_SIZE:-5}
+  DATABASE_MAX_OVERFLOW: ${DATABASE_MAX_OVERFLOW:-10}
+  PGPASSWORD: ${POSTGRES_PASSWORD:?Required}
+
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?Required}
+      POSTGRES_USER: ${POSTGRES_USER:?Required}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Required}
+
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+    networks:
+      - database_network
+
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  migrate:
+    <<: *backend-image
+
+    environment:
+      <<: *backend-environment
+
+    command: ["python", "-m", "alembic", "upgrade", "head"]
+
+    depends_on:
+      db:
+        condition: service_healthy
+
+    networks:
+      - database_network
+
+    healthcheck:
+      disable: true
+
+    restart: "no"
+
+  backend:
+    <<: *backend-image
+    restart: unless-stopped
+
+    environment:
+      <<: *backend-environment
+
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+    expose:
+      - "8000"
+
+    networks:
+      - application_network
+      - database_network
+
+  frontend:
+    image: ata-frontend:0.1.0
+
+    build:
+      context: frontend
+      dockerfile: Dockerfile
+
+    restart: unless-stopped
+
+    environment:
+      API_UPSTREAM: backend:8000
+
+    depends_on:
+      backend:
+        condition: service_healthy
+
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-8080}:8080"
+
+    networks:
+      - application_network
+
+volumes:
+  postgres_data:
+
+networks:
+  application_network:
+    driver: bridge
+
+  database_network:
+    driver: bridge
+    internal: true
