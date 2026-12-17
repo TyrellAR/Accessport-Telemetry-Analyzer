@@ -46,6 +46,46 @@ def test_health_check():
     assert response.json() == {"status": "healthy"}
 
 
+def test_readiness_check(test_db):
+    app.dependency_overrides[get_db] = override_get_db(test_db)
+
+    try:
+        response = client.get("/ready")
+
+        assert response.status_code == 200
+        assert response.json() == {"status": "ready"}
+
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+
+
+def test_readiness_check_database_unavailable():
+    class UnavailableSession:
+        def execute(self, *args, **kwargs):
+            raise SQLAlchemyError("Simulated database failure")
+
+    def unavailable_db():
+        yield UnavailableSession()
+
+    app.dependency_overrides[get_db] = unavailable_db
+
+    try:
+        response = client.get("/ready")
+
+        assert response.status_code == 503
+        assert response.json() == {"detail": "Service temporarily unavailable"}
+
+        assert "Simulated database failure" not in response.text
+
+        health_response = client.get("/health")
+
+        assert health_response.status_code == 200
+        assert health_response.json() == {"status": "healthy"}
+
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+
+
 def test_get_datalogs(test_db):
     app.dependency_overrides[get_db] = override_get_db(test_db)
     response = client.get("/api/logs")

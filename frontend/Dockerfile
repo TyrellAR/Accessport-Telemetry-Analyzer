@@ -16,11 +16,12 @@ RUN npm run build
 
 FROM caddy:2-alpine AS runtime
 
-RUN mkdir -p /config /data \
+RUN apk upgrade --no-cache \
+    && mkdir -p /config /data \
     && chown -R 10001:10001 /config /data
 
 COPY --from=builder /app/dist /srv
-COPY Caddyfile /etc/caddy/Caddyfile
+COPY --chown=0:10001 --chmod=640 Caddyfile /etc/caddy/Caddyfile
 
 USER 10001:10001
 

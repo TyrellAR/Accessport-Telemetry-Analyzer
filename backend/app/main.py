@@ -1,9 +1,17 @@
-from fastapi import FastAPI
+import logging
+from typing import Annotated
+
+from fastapi import Depends, FastAPI, HTTPException
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
 
 from backend.app.api.datalog import router as datalog_router
 from backend.app.core.config import get_settings
+from backend.app.database.database import get_db
 
 settings = get_settings()
+logger = logging.getLogger(__name__)
 
 app = FastAPI(
     title=settings.app_name,
@@ -28,3 +36,21 @@ async def root():
 @app.get("/health")
 async def health_check():
     return {"status": "healthy"}
+
+
+@app.get("/ready")
+def readiness_check(db: Annotated[Session, Depends(get_db)]):
+    """Verify that the application can communicate with its database."""
+
+    try:
+        db.execute(text("SELECT 1"))
+
+    except SQLAlchemyError:
+        logger.warning("Database readiness check failed")
+
+        raise HTTPException(
+            status_code=503,
+            detail="Service temporarily unavailable",
+        ) from None
+
+    return {"status": "ready"}

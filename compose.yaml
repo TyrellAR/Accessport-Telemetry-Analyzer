@@ -1,4 +1,3 @@
-
 name: ata
 
 x-backend-image: &backend-image
@@ -13,27 +12,34 @@ x-backend-environment: &backend-environment
   APP_ENV: production
   DEBUG: "false"
   DATABASE_ECHO: "false"
-  DATABASE_URL: "postgresql+psycopg://${POSTGRES_USER:?Required}@db:5432/${POSTGRES_DB:?Required}"
   DATABASE_POOL_SIZE: ${DATABASE_POOL_SIZE:-5}
   DATABASE_MAX_OVERFLOW: ${DATABASE_MAX_OVERFLOW:-10}
-  PGPASSWORD: ${POSTGRES_PASSWORD:?Required}
+
+x-provision-environment: &provision-environment
+  POSTGRES_DB: ${POSTGRES_DB:?Required}
+  POSTGRES_USER: ${POSTGRES_USER:?Required}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Required}
+  MIGRATOR_PASSWORD: ${MIGRATOR_PASSWORD:?Required}
+  RUNTIME_PASSWORD: ${RUNTIME_PASSWORD:?Required}
+
+x-container-security: &container-security
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
 
 services:
   db:
     image: postgres:17
     restart: unless-stopped
-
     environment:
       POSTGRES_DB: ${POSTGRES_DB:?Required}
       POSTGRES_USER: ${POSTGRES_USER:?Required}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Required}
-
     volumes:
       - postgres_data:/var/lib/postgresql/data
-
     networks:
       - database_network
-
     healthcheck:
       test:
         - CMD-SHELL
@@ -43,65 +49,88 @@ services:
       retries: 10
       start_period: 10s
 
-  migrate:
-    <<: *backend-image
-
+  provision:
+    <<: [*backend-image, *container-security]
     environment:
-      <<: *backend-environment
-
-    command: ["python", "-m", "alembic", "upgrade", "head"]
-
+      <<: *provision-environment
+    command:
+      - python
+      - -m
+      - backend.app.scripts.provision_database
     depends_on:
       db:
         condition: service_healthy
-
     networks:
       - database_network
-
     healthcheck:
       disable: true
+    restart: "no"
 
+  migrate:
+    <<: [*backend-image, *container-security]
+    environment:
+      <<: *backend-environment
+      DATABASE_URL: "postgresql+psycopg://ata_migrator@db:5432/${POSTGRES_DB:?Required}"
+      PGPASSWORD: ${MIGRATOR_PASSWORD:?Required}
+    command: ["python", "-m", "alembic", "upgrade", "head"]
+    depends_on:
+      provision:
+        condition: service_completed_successfully
+    networks:
+      - database_network
+    healthcheck:
+      disable: true
+    restart: "no"
+
+  grant:
+    <<: [*backend-image, *container-security]
+    environment:
+      <<: *provision-environment
+    command:
+      - python
+      - -m
+      - backend.app.scripts.provision_database
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    networks:
+      - database_network
+    healthcheck:
+      disable: true
     restart: "no"
 
   backend:
-    <<: *backend-image
+    <<: [*backend-image, *container-security]
     restart: unless-stopped
-
     environment:
       <<: *backend-environment
-
+      DATABASE_URL: "postgresql+psycopg://ata_runtime@db:5432/${POSTGRES_DB:?Required}"
+      PGPASSWORD: ${RUNTIME_PASSWORD:?Required}
     depends_on:
       db:
         condition: service_healthy
-      migrate:
+      grant:
         condition: service_completed_successfully
-
     expose:
       - "8000"
-
     networks:
       - application_network
       - database_network
 
   frontend:
+    <<: *container-security
     image: ata-frontend:0.1.0
-
     build:
       context: frontend
       dockerfile: Dockerfile
-
     restart: unless-stopped
-
     environment:
       API_UPSTREAM: backend:8000
-
     depends_on:
       backend:
         condition: service_healthy
-
     ports:
       - "127.0.0.1:${FRONTEND_PORT:-8080}:8080"
-
     networks:
       - application_network
 
@@ -111,7 +140,6 @@ volumes:
 networks:
   application_network:
     driver: bridge
-
   database_network:
     driver: bridge
     internal: true

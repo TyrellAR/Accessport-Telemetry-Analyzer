@@ -11,6 +11,10 @@
 	}
 
 	handle /api/* {
+		request_body {
+			max_size 11534336
+		}
+
 		reverse_proxy {$API_UPSTREAM:backend:8000}
 	}
 
@@ -24,11 +28,17 @@
 		X-Content-Type-Options nosniff
 		X-Frame-Options DENY
 		Referrer-Policy strict-origin-when-cross-origin
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
 		-Server
 	}
 
 	log {
 		output stdout
 		format json
+	}
+
+	handle_errors {
+		header -Server
+		respond "{err.status_code} {err.status_text}" {err.status_code}
 	}
 }

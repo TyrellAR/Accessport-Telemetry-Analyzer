@@ -1,3 +1,4 @@
+import pytest
 from sqlalchemy import inspect, text
 from sqlalchemy.orm import Session
 
@@ -119,3 +120,19 @@ def test_database_tables_are_created(monkeypatch):
         assert "telemetry_samples" in tables
     finally:
         test_engine.dispose()
+
+
+def test_init_db_rejects_production(monkeypatch):
+    from backend.app.database import database
+
+    monkeypatch.setattr(
+        database.settings,
+        "app_env",
+        "production",
+    )
+
+    with pytest.raises(
+        RuntimeError,
+        match="Production database schemas must be managed through Alembic",
+    ):
+        database.init_db()

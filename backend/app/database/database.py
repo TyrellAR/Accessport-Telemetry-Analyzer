@@ -26,6 +26,8 @@ def create_database_engine(settings: Settings) -> Engine:
         pool_pre_ping=True,
         pool_size=settings.database_pool_size,
         max_overflow=settings.database_max_overflow,
+        pool_timeout=5,
+        connect_args={"connect_timeout": 3},
         hide_parameters=True,
     )
 
@@ -43,6 +45,11 @@ Sessionlocal = sessionmaker(
 
 def init_db() -> None:
     """Create database tables for development and testing."""
+
+    if settings.app_env == "production":
+        raise RuntimeError(
+            "Production database schemas must be managed through Alembic."
+        )
 
     Base.metadata.create_all(bind=engine)
 
