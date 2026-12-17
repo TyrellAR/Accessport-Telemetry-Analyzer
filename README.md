@@ -4,7 +4,7 @@
 ![FastAPI](https://img.shields.io/badge/FastAPI-backend-009688?logo=fastapi&logoColor=white)
 ![React](https://img.shields.io/badge/React-frontend-61DAFB?logo=react&logoColor=black)
 ![TypeScript](https://img.shields.io/badge/TypeScript-typed-3178C6?logo=typescript&logoColor=white)
-![Automated tests](https://img.shields.io/badge/tests-292_passed-brightgreen)
+![Automated tests](https://img.shields.io/badge/local_tests-317_passed-brightgreen)
 ![Frontend line coverage](https://img.shields.io/badge/frontend_line_coverage-90.34%25-brightgreen)
 [![Continuous Integration](https://github.com/TyrellAR/Accessport-Telemetry-Analyzer/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/TyrellAR/Accessport-Telemetry-Analyzer/actions/workflows/ci.yml)
 
@@ -12,17 +12,17 @@ A full-stack automotive telemetry analysis application that transforms raw COBB 
 
 Built with a layered Python backend and a typed React dashboard, the project emphasizes data integrity, efficient retrieval, maintainable architecture, and automated verification.
 
-**Development status:** Core application, full-stack quality assurance, and continuous integration are complete. All 292 automated tests pass, including nine Playwright browser tests executed on GitHub-hosted Linux runners. Production infrastructure, PostgreSQL integration, containerization, and cloud deployment are in progress.
+**Development status:** Core application, quality assurance, PostgreSQL integration, migrations, containerization and local security hardening are complete. The latest local regression passed 317 tests and all three CI jobs passed. Cloud deployment and internet-facing security review remain pending.
 
 ## Engineering highlights
 
 | Metric | Latest verified result |
 | --- | ---: |
-| Backend tests | 124 passed |
+| Backend tests | 158 passed |
 | Frontend tests | 159 passed |
 | Frontend line coverage | 90.34% |
-| Initial JavaScript bundle | 239.71 kB (74.48 kB gzip) |
-| Initial JavaScript reduction | 63.1% |
+| Initial JavaScript bundle | 238.27 kB (74.07 kB gzip) |
+| Initial JavaScript reduction | 63.4% |
 | Maximum samples per new upload | 20,000 |
 
 [Features](#features) · [Architecture](#architecture) · [REST API](#rest-api) · [Local development](#local-development) · [Testing](#testing-and-quality-assurance) · [Roadmap](#development-roadmap)
@@ -43,12 +43,13 @@ Built with a layered Python backend and a typed React dashboard, the project emp
 | Layer | Technologies |
 | --- | --- |
 | Backend | Python, FastAPI, Pydantic, pandas |
-| Persistence | SQLAlchemy, SQLite |
+| Persistence | SQLAlchemy, SQLite, PostgreSQL 17, Alembic |
 | Frontend | React, TypeScript, Vite, Recharts, CSS |
 | Testing | pytest, Vitest, React Testing Library, MSW, Playwright |
 | Continuous integration | GitHub Actions, Ubuntu 24.04 |
 | Tooling | Ruff, ESLint, Prettier, Git, GitHub |
-| Planned infrastructure | PostgreSQL, Alembic, Docker, GitHub Actions, cloud hosting |
+| Infrastructure | Docker Compose, Caddy, PostgreSQL 17 |
+| Planned infrastructure | Cloud hosting, HTTPS, monitoring |
 
 ## Architecture
 
@@ -62,7 +63,7 @@ flowchart TD
     D --> E[Domain datalog]
     E --> F[Persistence service]
     F --> G[SQLAlchemy repository]
-    G --> H[(SQLite)]
+    G --> H[(SQLite / PostgreSQL)]
     H --> G
     G --> I[Telemetry and metrics API]
     I --> J[Typed TypeScript API client]
@@ -84,7 +85,7 @@ flowchart TD
 
 New uploads are subject to a 10 MiB application-level file limit and a 10–20,000 sample limit. Validation checks required columns, duplicate normalized names, missing timestamps, and invalid or infinite values in recognized numeric channels. Missing optional telemetry is preserved as database nulls. Persistence failures trigger rollback, and temporary upload files are cleaned up.
 
-The chart independently enforces a 20,000-sample retrieval cap. These safeguards are not a substitute for production ingress limits, comprehensive malformed-input testing, or large-file performance benchmarks.
+The chart independently enforces a 20,000-sample retrieval cap. Caddy additionally enforces an 11 MiB request body limit. Comprehensive malformed-input testing and large-file performance benchmarks remain future work.
 
 ### Frontend performance
 
@@ -92,12 +93,12 @@ The visualization is lazy-loaded, splitting chart-specific JavaScript and CSS fr
 
 | JavaScript artifact | Before code splitting | Latest build |
 | --- | ---: | ---: |
-| Initial bundle | 650.38 kB | 239.71 kB |
-| Initial bundle (gzip) | 190.70 kB | 74.48 kB |
-| Deferred visualization | — | 415.98 kB |
-| Total JavaScript | 650.38 kB | 655.69 kB |
+| Initial bundle | 650.38 kB | 238.27 kB |
+| Initial bundle (gzip) | 190.70 kB | 74.07 kB |
+| Deferred visualization | — | 412.34 kB |
+| Total JavaScript | 650.38 kB | 650.61 kB |
 
-Initial JavaScript decreased by approximately **63.1%** (60.9% gzip). These are build artifact measurements, not measured browser startup latency improvements.
+Initial JavaScript decreased by approximately **63.4%** (61.2% gzip). These are build artifact measurements, not measured browser startup latency improvements.
 
 ## Project structure
 
@@ -143,7 +144,8 @@ Accessport-Telemetry-Analyzer/
 | Method | Endpoint | Description |
 | --- | --- | --- |
 | GET | `/` | API information |
-| GET | `/health` | Health check |
+| GET | `/health` | Liveness check |
+| GET | `/ready` | Database connectivity readiness check |
 | GET | `/api/logs` | List datalogs |
 | GET | `/api/logs/{id}` | Retrieve datalog metadata |
 | POST | `/api/logs/upload` | Upload a CSV using multipart form data |
@@ -191,7 +193,7 @@ Interactive Swagger documentation is available at `http://127.0.0.1:8000/docs` w
 
 ### Prerequisites
 
-- Python 3.11+ (latest local testing used Python 3.14.7)
+- Python 3.14.7 (verified runtime)
 - Node.js 24 (verified with v24.22.2)
 - npm and Git
 
@@ -224,16 +226,31 @@ npm run dev
 
 Open `http://localhost:5173`. The Vite development proxy forwards API requests to FastAPI. Upload the tracked sample CSV at `data/sample/datalog57.csv` to explore telemetry, metrics, and charts.
 
+## Containerized local deployment
+
+Docker Compose runs PostgreSQL, one-shot provisioning/migration/grant services, FastAPI and Caddy. The database and backend have no published host ports; the frontend binds to loopback. Application containers run as non-root with dropped capabilities and no-new-privileges. Database administration, migration and runtime identities are separated.
+
+Copy `.env.docker.example` to `.env.docker`, replace all three password placeholders with distinct securely generated passwords (for example, run `openssl rand -hex 32` separately for each), and restrict the file to owner access (`chmod 600 .env.docker`). Never commit this file.
+
+```bash
+docker compose --env-file .env.docker up -d --build
+docker compose --env-file .env.docker ps -a
+```
+
+Open `http://127.0.0.1:8080` with the default port configuration. Stop with `docker compose --env-file .env.docker down` without `-v` to retain database storage.
+
+The hardened deployment preserved the existing 1,902 telemetry samples during image replacement. Backup restoration and fresh deployment were also tested. See [Security architecture and vulnerability management](docs/security.md) for residual findings and deployment requirements. This local configuration is not approved for unrestricted public access.
+
 ## Testing and quality assurance
 
-Latest local verification: December 12, 2026. Implementation milestone: [`6f2dcf9`](https://github.com/TyrellAR/Accessport-Telemetry-Analyzer/commit/6f2dcf9).
+Latest local verification: December 16, 2026. Implementation milestone: [`6f2fb24`](https://github.com/TyrellAR/Accessport-Telemetry-Analyzer/commit/6f2fb24).
 
 | Layer | Framework | Tests | Status |
 | --- | --- | ---: | --- |
-| Backend unit and integration | pytest | 124 | Passed |
+| Backend unit and integration | pytest | 158 | Passed |
 | Frontend unit and integration | Vitest, React Testing Library, MSW | 159 | Passed |
 | Browser end-to-end | Playwright | 9 | Passing |
-| **Total** | | **292** | **292 verified passing** |
+| **Local total** | | **317** | **317 passed** |
 
 Backend Ruff lint and format checks, frontend TypeScript checks, ESLint and production build all passed. The backend suite emitted one third-party deprecation warning.
 
@@ -241,7 +258,7 @@ Backend Ruff lint and format checks, frontend TypeScript checks, ESLint and prod
 
 | Statements | Branches | Functions | Lines |
 | ---: | ---: | ---: | ---: |
-| 89.58% | 86.00% | 90.00% | **90.34%** |
+| 89.58% | 86.01% | 90.00% | **90.34%** |
 
 The API client and datalog API modules achieve 100% line coverage. Hook and component tests exercise loading, errors, cancellation, stale responses, pagination, rendering and mutation guards. Dashboard integration tests exercise application workflows using mocked HTTP responses.
 
@@ -253,7 +270,7 @@ From the repository root, with the backend environment and dependencies installe
 
 ```bash
 source backend/.venv/bin/activate
-python -m pip install ruff==0.17.7
+python -m pip install -r backend/requirements-dev.txt
 ruff check backend
 ruff format --check backend
 python -m pytest backend/tests -v
@@ -298,7 +315,7 @@ GitHub Actions executes three independent jobs on pushes and pull requests targe
 
 | CI job | Verification |
 |---|---|
-| Backend Quality Checks | Ruff linting, formatting, and 124 pytest tests |
+| Backend Quality Checks | Ruff linting, formatting, and 158 pytest tests (including PostgreSQL integration when configured) |
 | Frontend Quality Checks | TypeScript validation, 159 Vitest tests, coverage, ESLint, and production build |
 | Playwright Browser Tests | Nine browser tests against isolated frontend and backend servers |
 
@@ -309,7 +326,7 @@ The workflow generates four downloadable artifacts:
 - Compiled frontend production build.
 - Playwright browser test reports and available failure diagnostics.
 
-The first fully successful CI execution completed in 1 minute and 32 seconds on December 12, 2026, with all three jobs passing.
+CI run #10 for commit `6f2fb24` completed successfully in 1 minute 36 seconds on December 16, 2026. Backend, frontend and Playwright jobs all passed. The browser suite has nine established tests; the latest run summary confirms job success rather than an individual test count.
 
 The Continuous Integration badge reflects live workflow status. Test-count and coverage badges represent the most recently documented verification results.
 
@@ -322,8 +339,8 @@ The Continuous Integration badge reflects live workflow status. Test-count and c
 | 3. Database and persistence | Complete |
 | 4. REST API and metrics | Complete |
 | 5. Frontend dashboard | Complete |
-| 6. Testing and quality assurance | Implementation and local regression complete |
-| 7. Infrastructure and CI/CD | In progress |
+| 6. Testing and quality assurance | Complete |
+| 7. Infrastructure and CI/CD | Complete (local deployment and CI) |
 | 8. Production deployment | Planned |
 
 ### Version 1.0 release milestones
@@ -332,9 +349,11 @@ The Continuous Integration badge reflects live workflow status. Test-count and c
 - [x] Establish backend and frontend automated testing and validation safeguards.
 - [x] Implement browser E2E suite.
 - [x] Establish GitHub Actions CI and execute browser tests.
-- [ ] Configure PostgreSQL, Alembic migrations, environment settings and logging.
-- [ ] Containerize backend and frontend with Docker Compose.
-- [ ] Verify production security, upload restrictions and large-datalog performance.
+- [x] Configure PostgreSQL, Alembic migrations and environment settings.
+- [x] Containerize backend and frontend with Docker Compose.
+- [x] Verify local security hardening, upload restrictions and backup restoration.
+- [ ] Reassess residual vulnerabilities before public deployment.
+- [ ] Benchmark large-datalog performance.
 - [ ] Deploy with HTTPS, monitoring and backups.
 - [ ] Publish screenshots, live demo and versioned release.
 
