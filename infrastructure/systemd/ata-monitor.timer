@@ -1,0 +1,11 @@
+[Unit]
+Description=Run ATA Infrastructure Monitoring Every Five Minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+AccuracySec=15s
+Unit=ata-monitor.service
+
+[Install]
+WantedBy=timers.target

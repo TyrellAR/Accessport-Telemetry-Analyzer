@@ -190,3 +190,82 @@ Production images and dependencies should be reviewed:
 Security findings should be evaluated according to severity, exploitability, application exposure, available remediation, and operational impact.
 
 Unresolved findings must remain documented until remediated or explicitly accepted for the intended deployment environment.
+
+## 9. Phase 8 Production Security Assessment
+
+Assessment date: December 17, 2026. This section supplements the historical local assessment above; it does not supersede its recorded scan counts.
+
+### Production security controls
+
+- Ubuntu 24.04 LTS with a dedicated sudo administrator, locked root password, public-key SSH authentication, and disabled root and password SSH login.
+- Source-restricted DigitalOcean firewall and default-deny UFW inbound policy. HTTPS and SSH are restricted at the cloud boundary. Docker-published ports require independent verification because they can bypass ordinary UFW filtering.
+- Docker socket access restricted to privileged administrators; Docker access is root-equivalent.
+- Backend and PostgreSQL have no published host ports; frontend is published only on loopback. Application and database networks are separated.
+- Non-root application containers, dropped capabilities, no-new-privileges, resource ceilings and health checks.
+- Three independently generated database credentials stored in a Git-ignored server environment file with mode 600. Runtime credentials are distinct from provisioning and migration credentials.
+- Host Caddy terminates trusted HTTPS, requires Basic Authentication, strips Authorization before forwarding, disables its administration API, and serves HTTP/1.1 and HTTP/2 over TCP 443.
+- Application upload limit of 10 MiB, frontend proxy request limit of 11 MiB, one backend worker and concurrency limit of 10. These are not substitutes for abuse prevention or load testing.
+- Cloud-init sensitive metadata access was restricted and the administrative password rotated. Historical exposure cannot be conclusively excluded.
+
+### Production vulnerability scan snapshot
+
+Trivy 0.77.0 assessed the deployed images and host Caddy executable. Counts are scanner findings, not unique CVEs or demonstrated exploitability.
+
+| Component | High | Critical | Findings with listed fixes |
+|---|---:|---:|---:|
+| Backend operating system | 49 | 0 | 0 |
+| Backend Python dependencies | 0 | 0 | 0 |
+| Frontend operating system | 0 | 0 | 0 |
+| Container Caddy executable | 11 | 0 | 10 |
+| PostgreSQL operating system | 73 | 1 | 2 |
+| PostgreSQL gosu executable | 30 | 1 | 31 |
+| Host Caddy executable | 11 | 0 | 10 |
+| Total | 174 | 2 | 53 |
+
+Of 176 findings, 123 had no listed fix. A listed fix does not establish availability in an official supported image or package. Host Caddy 2.11.9 was the installed and candidate package at the time of review. No subsequent remediation is claimed here. Raw scan reports remain protected on the server.
+
+### Production residual risk decisions
+
+| Risk | Phase 8 status | Required follow-up |
+|---|---|---|
+| SEC-001: PostgreSQL libxml2, CVE-2026-6653 | Open; restricted production only | Review patched official PostgreSQL images and XML code-path exposure |
+| SEC-002: PostgreSQL gosu, CVE-2025-68121 | Open; restricted production only | Review patched gosu in official PostgreSQL images |
+| SEC-003: Caddy compiled dependencies | Open; restricted production only | Prioritize host Caddy and container Caddy updates and rescanning |
+| SEC-004: Other OS and binary findings | Open; restricted production only | Review vendor fixes, rebuild and rescan |
+
+Host Caddy is the highest-priority review target because it processes network traffic before authentication. Findings involving HTTP header parsing, multipart parsing and resource consumption warrant particular attention. Updating host Go alone does not replace compiled dependencies in Caddy. Reachability assessments are preliminary; no exploit testing or source-level proof of non-reachability was performed.
+
+The operator accepted residual risks for restricted personal development and testing only. This acceptance does not extend to anonymous public access.
+
+## 10. Operational Security and Recovery
+
+- Daily PostgreSQL logical backups are scheduled for 03:00 UTC with 14-day retention, protected root-owned directories and files, and SHA-256 verification.
+- An independent network-isolated PostgreSQL restore was completed; all three logical table checksums matched production, along with row counts and sequence values. Role definitions and privileges were excluded from this restore test.
+- Controlled container restarts and a host reboot preserved data and restored service health.
+- Docker local logging uses 10 MB files and three files per container. Persistent journald is configured for 200 MB maximum use and 30-day retention. Actual long-term expiration has not been observed.
+- A systemd monitoring timer runs approximately every five minutes. Seventeen checks passed; warning and critical disk thresholds were tested using temporary script copies. Monitoring is local and does not deliver external alerts or automatically remediate failures.
+- The first unattended daily backup had not yet been observed at the Phase 8 documentation checkpoint. Manual service execution and isolated restore were verified.
+- Backups remain on the same host; they are not protection against total host loss. Full disaster recovery and recovery-time objectives remain unverified.
+- TLS uses a manually renewed Let's Encrypt DNS-01 certificate expiring March 17, 2027 at 07:56:12 UTC. Target renewal is February 15, 2027. The enabled Certbot timer does not automate the manual DNS challenge. Monitoring checks certificate expiry.
+
+## 11. Phase 9 Public Release Security Gate
+
+Public recruiter-facing access is not approved by Phase 8 acceptance. The intended public demo is read-only, with curated non-sensitive sample telemetry and interactive visualization. Anonymous uploads and deletions must not be permitted.
+
+Before widening network access:
+
+1. Reassess and remediate supported high and critical vulnerability fixes, prioritizing the pre-authentication host proxy. Document any remaining risk decisions for the public exposure model.
+2. Enforce server-side authorization for mutations and administrative operations. Hiding frontend controls alone is insufficient.
+3. Restrict public data access to approved demonstration records and review API documentation exposure.
+4. Implement and test appropriate rate limiting, request bounds and resource-abuse controls. Review the cost of password verification and pre-authentication traffic handling.
+5. Test anonymous read-only access and denial of unauthorized upload, deletion and administrative operations, including direct API requests.
+6. Verify external network exposure, TLS, response headers, service health, monitoring expectations and recovery readiness after access-control changes.
+7. Review public documentation and sample data for credentials, private information and sensitive operational details.
+
+The current monitor expects HTTP 401 from unauthenticated HTTPS requests; update its acceptance criteria when the public read-only boundary changes.
+
+## 12. Related Documentation
+
+- [Production Deployment](deployment.md)
+- [Operational Runbook](operations.md)
+- [Phase 8 Acceptance](phase-8-acceptance.md)

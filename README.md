@@ -12,7 +12,7 @@ A full-stack automotive telemetry analysis application that transforms raw COBB 
 
 Built with a layered Python backend and a typed React dashboard, the project emphasizes data integrity, efficient retrieval, maintainable architecture, and automated verification.
 
-**Development status:** Core application, quality assurance, PostgreSQL integration, migrations, containerization and local security hardening are complete. The latest local regression passed 317 tests and all three CI jobs passed. Cloud deployment and internet-facing security review remain pending.
+**Development status:** Core application, quality assurance, PostgreSQL integration, migrations, containerization and local security hardening are complete. The latest local regression passed 317 tests and all three CI jobs passed. Restricted cloud deployment has been established and tested on DigitalOcean. Phase 8 final acceptance is pending; unrestricted public access is not yet approved.
 
 ## Engineering highlights
 
@@ -49,7 +49,7 @@ Built with a layered Python backend and a typed React dashboard, the project emp
 | Continuous integration | GitHub Actions, Ubuntu 24.04 |
 | Tooling | Ruff, ESLint, Prettier, Git, GitHub |
 | Infrastructure | Docker Compose, Caddy, PostgreSQL 17 |
-| Planned infrastructure | Cloud hosting, HTTPS, monitoring |
+| Production infrastructure | DigitalOcean, Ubuntu 24.04 LTS, Docker Engine, Caddy, Let's Encrypt, systemd, UFW |
 
 ## Architecture
 
@@ -100,6 +100,56 @@ The visualization is lazy-loaded, splitting chart-specific JavaScript and CSS fr
 
 Initial JavaScript decreased by approximately **63.4%** (61.2% gzip). These are build artifact measurements, not measured browser startup latency improvements.
 
+## Restricted production deployment
+
+ATA runs on a single Ubuntu 24.04 LTS host with 1 vCPU, 2 GB RAM and 50 GB storage. The deployment is intentionally restricted while public-release security requirements are addressed.
+
+```mermaid
+flowchart TD
+    A[Authorized client] -->|HTTPS| B[Cloud firewall and UFW]
+    B --> C[Host Caddy: TLS and authentication]
+    C -->|Loopback port 8080| D[Frontend container]
+    D -->|Application network| E[FastAPI backend]
+    E -->|Internal database network| F[(PostgreSQL 17)]
+    F --> G[Persistent volume]
+    F --> H[Scheduled logical backups]
+    I[systemd monitoring] -.-> C
+    I -.-> E
+    I -.-> F
+```
+
+The backend and database have no published host ports. Production credentials are distinct, server-side and excluded from Git. Application containers run as non-root with restricted capabilities; the Compose production override bounds memory, CPU and process counts.
+
+### Verified production results
+
+| Acceptance area | Observed result |
+|---|---|
+| CSV ingestion | 1,902 samples persisted from the tracked sample datalog |
+| Telemetry retrieval | Six pagination cases passed; all 1,902 timestamps matched the source |
+| Aggregate metrics | All 12 RPM, boost, AFR and coolant statistics matched independent database queries |
+| Negative requests | Nine invalid-input and request-boundary cases passed |
+| Access boundary | Unauthenticated HTTPS requests rejected; authorized upload and deletion verified |
+| Backup restoration | Isolated PostgreSQL restore; all three logical table checksums matched |
+| Recovery | Individual container restarts and controlled host reboot verified |
+| Monitoring | 17 checks passed; simulated warning and critical disk thresholds verified |
+
+### Operational safeguards
+
+- Daily logical PostgreSQL backups with SHA-256 verification and 14-day retention; manual service execution and isolated restoration verified. First unattended scheduled backup remains to be observed.
+- Five-minute systemd monitoring with local journal reporting; automatic invocation verified.
+- Bounded Docker logs and persistent journal retention.
+- Publicly trusted TLS with restricted HTTPS access and documented manual DNS renewal.
+- Separate database administration, migration and runtime identities.
+
+The environment is single-host, backups are currently stored on the same host, and monitoring does not deliver external alerts. Comprehensive load testing and full disaster recovery remain unverified. Outstanding high and critical scanner findings require reassessment before public release; scanner severity does not establish exploitability.
+
+### Engineering documentation
+
+- [Production deployment](docs/deployment.md) — infrastructure, configuration and deployment procedures.
+- [Operational runbook](docs/operations.md) — monitoring, backups, restoration, updates and rollback.
+- [Phase 8 acceptance evidence](docs/phase-8-acceptance.md) — verified results and remaining acceptance gates.
+- [Security architecture and vulnerability management](docs/security.md) — historical and production findings, residual risks and public-release requirements.
+
 ## Project structure
 
 Key directories:
@@ -135,6 +185,11 @@ Accessport-Telemetry-Analyzer/
 │   └── vite.config.ts
 ├── data/
 │   └── sample/
+├── docs/                     # Deployment, operations, security and acceptance
+├── infrastructure/           # Operational scripts, systemd units and config templates
+├── compose.yaml
+├── compose.production.yaml
+├── .env.production.example
 ├── pyproject.toml             # Ruff configuration
 └── README.md
 ```
@@ -250,7 +305,7 @@ Latest local verification: December 16, 2026. Implementation milestone: [`6f2fb2
 | Backend unit and integration | pytest | 158 | Passed |
 | Frontend unit and integration | Vitest, React Testing Library, MSW | 159 | Passed |
 | Browser end-to-end | Playwright | 9 | Passing |
-| **Local total** | | **317** | **317 passed** |
+| **Local unit and integration total** | | **317** | **317 passed** |
 
 Backend Ruff lint and format checks, frontend TypeScript checks, ESLint and production build all passed. The backend suite emitted one third-party deprecation warning.
 
@@ -341,7 +396,8 @@ The Continuous Integration badge reflects live workflow status. Test-count and c
 | 5. Frontend dashboard | Complete |
 | 6. Testing and quality assurance | Complete |
 | 7. Infrastructure and CI/CD | Complete (local deployment and CI) |
-| 8. Production deployment | Planned |
+| 8. Production deployment | Restricted deployment verified; final acceptance pending |
+| 9. Public demonstration and release | Planned |
 
 ### Version 1.0 release milestones
 
@@ -354,7 +410,11 @@ The Continuous Integration badge reflects live workflow status. Test-count and c
 - [x] Verify local security hardening, upload restrictions and backup restoration.
 - [ ] Reassess residual vulnerabilities before public deployment.
 - [ ] Benchmark large-datalog performance.
-- [ ] Deploy with HTTPS, monitoring and backups.
+- [x] Deploy restricted production with HTTPS, monitoring and backup scheduling.
+- [x] Verify isolated database restoration and controlled server reboot recovery.
+- [ ] Complete Phase 8 final acceptance.
+- [ ] Implement read-only public demonstration and protect mutation endpoints.
+- [ ] Verify public-release abuse controls and security requirements.
 - [ ] Publish screenshots, live demo and versioned release.
 
 ## Future research and enhancements

@@ -1,0 +1,30 @@
+{
+    admin off
+    auto_https disable_redirects
+
+    servers {
+        protocols h1 h2
+    }
+}
+
+ata.bracketsoftware.dev {
+    tls /etc/caddy/tls/ata.bracketsoftware.dev/fullchain.pem /etc/caddy/tls/ata.bracketsoftware.dev/privkey.pem
+
+    basic_auth {
+        {$ATA_AUTH_USERNAME} {$ATA_AUTH_PASSWORD_HASH}
+    }
+
+    reverse_proxy 127.0.0.1:8080 {
+        header_up -Authorization
+    }
+
+    header {
+        Strict-Transport-Security "max-age=31536000"
+        -Server
+    }
+
+    log {
+        output stdout
+        format json
+    }
+}

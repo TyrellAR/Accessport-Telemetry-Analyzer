@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily ATA PostgreSQL Production Backup
+
+[Timer]
+OnCalendar=*-*-* 03:00:00 UTC
+Persistent=true
+AccuracySec=1min
+Unit=ata-backup.service
+
+[Install]
+WantedBy=timers.target
