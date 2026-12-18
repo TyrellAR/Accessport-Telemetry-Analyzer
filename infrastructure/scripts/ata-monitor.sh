@@ -116,18 +116,21 @@ else
     fail "Backend database readiness"
 fi
 
-# HTTPS authentication boundary
+# HTTPS public demonstration boundary
 
-if status=$(curl --noproxy '*' -sS --max-time 10 \
-    --resolve ata.bracketsoftware.dev:443:127.0.0.1 \
-    -o /dev/null -w '%{http_code}' \
-    https://ata.bracketsoftware.dev/) &&
-    [[ "$status" == "401" ]]; then
+https_status() {
+    curl --noproxy '*' -sS --max-time 10 \
+        --resolve ata.bracketsoftware.dev:443:127.0.0.1 \
+        -o /dev/null -w '%{http_code}' \
+        "$@"
+}
 
-    pass "HTTPS certificate and authentication boundary"
-
+if [[ "$(https_status https://ata.bracketsoftware.dev/)" == "200" ]] &&
+   [[ "$(https_status https://ata.bracketsoftware.dev/api/logs/1)" == "404" ]] &&
+   [[ "$(https_status -X POST https://ata.bracketsoftware.dev/api/logs/upload)" == "405" ]]; then
+    pass "HTTPS certificate and public access boundary"
 else
-    fail "HTTPS authentication boundary: ${status:-unavailable}"
+    fail "HTTPS public access boundary"
 fi
 
 # Database backup freshness and integrity

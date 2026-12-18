@@ -5,14 +5,14 @@
 ![React](https://img.shields.io/badge/React-frontend-61DAFB?logo=react&logoColor=black)
 ![TypeScript](https://img.shields.io/badge/TypeScript-typed-3178C6?logo=typescript&logoColor=white)
 ![Automated tests](https://img.shields.io/badge/local_tests-349_passed-brightgreen)
-![Frontend line coverage](https://img.shields.io/badge/frontend_line_coverage-90.34%25-brightgreen)
+![Frontend line coverage](https://img.shields.io/badge/frontend_line_coverage-89.09%25-brightgreen)
 [![Continuous Integration](https://github.com/TyrellAR/Accessport-Telemetry-Analyzer/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/TyrellAR/Accessport-Telemetry-Analyzer/actions/workflows/ci.yml)
 
 A full-stack automotive telemetry analysis application that transforms raw COBB Accessport CSV datalogs into structured, queryable time-series data and interactive visualizations.
 
 Built with a layered Python backend and a typed React dashboard, the project emphasizes data integrity, efficient retrieval, maintainable architecture, and automated verification.
 
-**Development status:** Core application, quality assurance, PostgreSQL integration, migrations, containerization and local security hardening are complete. The latest local regression passed 317 tests and all three CI jobs passed. Restricted cloud deployment has been established and tested on DigitalOcean. Phase 8 final acceptance is complete for restricted production. Public release remains subject to Phase 9 security and demonstration requirements.
+**Development status:** Core application, quality assurance, PostgreSQL integration, migrations, containerization and local security hardening are complete. The latest local regression passed 349 tests and all three CI jobs passed. Restricted cloud deployment has been established and tested on DigitalOcean. Phase 8 final acceptance is complete for restricted production. Public release remains subject to Phase 9 security and demonstration requirements.
 
 ## Public demonstration
 
@@ -46,7 +46,7 @@ diagnosis or tuning recommendations.
 | --- | ---: |
 | Backend tests | 186 passed across verification runs |
 | Frontend tests | 163 passed |
-| Frontend line coverage | 90.34% |
+| Frontend line coverage | 89.09% |
 | Initial JavaScript bundle | 238.27 kB (74.07 kB gzip) |
 | Initial JavaScript reduction | 63.4% |
 | Maximum samples per new upload | 20,000 |
@@ -328,10 +328,10 @@ Latest local verification: December 16, 2026. Implementation milestone: [`6f2fb2
 
 | Layer | Framework | Tests | Status |
 | --- | --- | ---: | --- |
-| Backend unit and integration | pytest | 158 | Passed |
-| Frontend unit and integration | Vitest, React Testing Library, MSW | 159 | Passed |
+| Backend unit and integration | pytest | 186 | Passed |
+| Frontend unit and integration | Vitest, React Testing Library, MSW | 163 | Passed |
 | Browser end-to-end | Playwright | 9 | Passing |
-| **Local unit and integration total** | | **317** | **317 passed** |
+| **Local unit and integration total** | | **349** | **349 passed** |
 
 Backend Ruff lint and format checks, frontend TypeScript checks, ESLint and production build all passed. The backend suite emitted one third-party deprecation warning.
 
@@ -339,7 +339,7 @@ Backend Ruff lint and format checks, frontend TypeScript checks, ESLint and prod
 
 | Statements | Branches | Functions | Lines |
 | ---: | ---: | ---: | ---: |
-| 89.58% | 86.01% | 90.00% | **90.34%** |
+| 88.39% | 83.17% | 88.46% | **89.09%** |
 
 The API client and datalog API modules achieve 100% line coverage. Hook and component tests exercise loading, errors, cancellation, stale responses, pagination, rendering and mutation guards. Dashboard integration tests exercise application workflows using mocked HTTP responses.
 
@@ -396,8 +396,8 @@ GitHub Actions executes three independent jobs on pushes and pull requests targe
 
 | CI job | Verification |
 |---|---|
-| Backend Quality Checks | Ruff linting, formatting, and 158 pytest tests (including PostgreSQL integration when configured) |
-| Frontend Quality Checks | TypeScript validation, 159 Vitest tests, coverage, ESLint, and production build |
+| Backend Quality Checks | Ruff linting, formatting, and 186 pytest tests (including PostgreSQL integration when configured) |
+| Frontend Quality Checks | TypeScript validation, 163 Vitest tests, coverage, ESLint, and production build |
 | Playwright Browser Tests | Nine browser tests against isolated frontend and backend servers |
 
 The workflow generates four downloadable artifacts:

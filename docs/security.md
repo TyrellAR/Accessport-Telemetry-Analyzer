@@ -269,3 +269,46 @@ The current monitor expects HTTP 401 from unauthenticated HTTPS requests; update
 - [Production Deployment](deployment.md)
 - [Operational Runbook](operations.md)
 - [Phase 8 Acceptance](phase-8-acceptance.md)
+
+## Phase 9 production security acceptance
+
+Assessment date: December 18, 2026.
+
+### Verified controls
+
+- Read-only public HTTPS interface.
+- Explicit public API route allowlist.
+- Administrative authorization stripped at the public proxy.
+- Private datalogs excluded from anonymous access.
+- Administrative access through an SSH tunnel and bearer token.
+- Request timeouts, header limits and application rate limiting.
+- Restricted database privileges and internal networking.
+- Container resource limits and health monitoring.
+- Verified database backup integrity.
+
+### Acceptance results
+
+- Backend tests: 186 passed.
+- Frontend tests: 163 passed.
+- HTTPS acceptance tests: 13 passed.
+- Administrative access-control tests: 3 passed.
+- Infrastructure monitoring: 17 passed.
+- Desktop and mobile visual acceptance completed.
+
+### Residual risks
+
+The final scans reported 174 high and 2 critical findings
+across the host Caddy and container scans. These counts
+include repeated findings across components.
+
+Compensating controls reduce exposure but do not remediate
+the underlying vulnerabilities. Comprehensive vulnerability
+reachability analysis and load testing remain incomplete.
+
+HTTP/1.1 request-body rejection was verified. HTTP/2 body
+handling returned HTTP 200 in an alternative framing test;
+upstream body removal was not independently verified.
+
+Public firewall activation remains subject to explicit
+residual-risk acceptance. Upstream security updates must
+continue to be monitored and applied as appropriate.

@@ -37,7 +37,19 @@ ata.bracketsoftware.dev {
 
 	respond @transfer_encoded "Request body not allowed" 400
 
+	@unknown_api {
+		path /api /api/*
+		not path_regexp ^/api/logs(/[0-9]+(/(telemetry|metrics))?)?$
+	}
+
+	respond @unknown_api "Not found" 404
+
+	request_body {
+		max_size 1KB
+	}
+
 	reverse_proxy 127.0.0.1:8080 {
+		method GET
 		header_up -Authorization
 
 		transport http {
