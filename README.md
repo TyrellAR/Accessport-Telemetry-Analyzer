@@ -12,7 +12,7 @@ A full-stack automotive telemetry analysis application that transforms raw COBB 
 
 Built with a layered Python backend and a typed React dashboard, the project emphasizes data integrity, efficient retrieval, maintainable architecture, and automated verification.
 
-**Development status:** Core application, quality assurance, PostgreSQL integration, migrations, containerization and local security hardening are complete. The latest local regression passed 317 tests and all three CI jobs passed. Restricted cloud deployment has been established and tested on DigitalOcean. Phase 8 final acceptance is pending; unrestricted public access is not yet approved.
+**Development status:** Core application, quality assurance, PostgreSQL integration, migrations, containerization and local security hardening are complete. The latest local regression passed 317 tests and all three CI jobs passed. Restricted cloud deployment has been established and tested on DigitalOcean. Phase 8 final acceptance is complete for restricted production. Public release remains subject to Phase 9 security and demonstration requirements.
 
 ## Engineering highlights
 
@@ -147,7 +147,7 @@ The environment is single-host, backups are currently stored on the same host, a
 
 - [Production deployment](docs/deployment.md) — infrastructure, configuration and deployment procedures.
 - [Operational runbook](docs/operations.md) — monitoring, backups, restoration, updates and rollback.
-- [Phase 8 acceptance evidence](docs/phase-8-acceptance.md) — verified results and remaining acceptance gates.
+- [Phase 8 acceptance evidence](docs/phase-8-acceptance.md) — verified results, final acceptance and residual limitations.
 - [Security architecture and vulnerability management](docs/security.md) — historical and production findings, residual risks and public-release requirements.
 
 ## Project structure
@@ -396,7 +396,7 @@ The Continuous Integration badge reflects live workflow status. Test-count and c
 | 5. Frontend dashboard | Complete |
 | 6. Testing and quality assurance | Complete |
 | 7. Infrastructure and CI/CD | Complete (local deployment and CI) |
-| 8. Production deployment | Restricted deployment verified; final acceptance pending |
+| 8. Production deployment | Complete — restricted production accepted |
 | 9. Public demonstration and release | Planned |
 
 ### Version 1.0 release milestones
@@ -412,7 +412,7 @@ The Continuous Integration badge reflects live workflow status. Test-count and c
 - [ ] Benchmark large-datalog performance.
 - [x] Deploy restricted production with HTTPS, monitoring and backup scheduling.
 - [x] Verify isolated database restoration and controlled server reboot recovery.
-- [ ] Complete Phase 8 final acceptance.
+- [x] Complete Phase 8 final acceptance.
 - [ ] Implement read-only public demonstration and protect mutation endpoints.
 - [ ] Verify public-release abuse controls and security requirements.
 - [ ] Publish screenshots, live demo and versioned release.

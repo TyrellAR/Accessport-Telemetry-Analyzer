@@ -7,7 +7,7 @@
 
 ## 1. Acceptance Scope
 
-Phase 8 establishes a single-host production deployment, validates application behavior and data integrity, and introduces operational recovery controls. This report records observed results from the deployment session, not a certification or independent security audit. Final documentation review and Phase 8 sign-off remain separate acceptance gates.
+Phase 8 establishes a single-host production deployment, validates application behavior and data integrity, and introduces operational recovery controls. This report records observed results from the deployment session, not a certification or independent security audit. Final documentation review and Phase 8 acceptance testing have been completed for the restricted production scope.
 
 ## 2. Infrastructure and Deployment
 
@@ -120,7 +120,7 @@ Other residual limitations include single-host availability, same-host backups, 
 
 ## 11. Acceptance Gate Summary
 
-| Batch | Scope | Status at report preparation |
+| Batch | Scope | Final acceptance status |
 |---|---|---|
 | A–B | Preparation and provisioning | Complete per deployment record |
 | C | Host security hardening | Complete for restricted scope |
@@ -130,13 +130,85 @@ Other residual limitations include single-host availability, same-host backups, 
 | G | Restricted HTTPS infrastructure | Complete |
 | H | Production application testing | Complete |
 | I.1–I.8 | Backup, recovery, monitoring and TLS operations | Complete for tested scope |
-| I.9 | Documentation and configuration version control | In progress |
-| I.10 | Final Phase 8 acceptance | Pending |
+| I.9 | Documentation and configuration version control | Complete |
+| I.10 | Final Phase 8 acceptance | Complete for restricted production |
 
 ## 12. Evidence and Next Steps
 
 Detailed deployment and security reports remain on the production host under restricted permissions. Raw logs, database archives, authentication hashes, credentials and private keys are intentionally excluded from the repository. This report summarizes the recorded validation outcomes rather than reproducing private evidence.
 
-Complete documentation review, validate the sanitized Caddy template, commit the reviewed infrastructure and documentation, and perform final production acceptance before closing Phase 8. Phase 9 will address public read-only demonstration access and the remaining public-release security gates.
+Documentation review, sanitized Caddy template validation, infrastructure version control and final production acceptance have been completed. Phase 9 will address public read-only demonstration access and the remaining public-release security gates.
 
 Related documents: [Deployment](deployment.md), [Operations](operations.md), [Security](security.md).
+
+## 13. Final Production Acceptance and Sign-off
+
+**Acceptance date:** December 17, 2026 (EST)
+
+**Disposition:** Accepted for restricted production operation.
+
+**Deployed application baseline:** `b88b3fd`
+
+**Documentation and infrastructure baseline:** `37bf963`
+
+Final acceptance testing confirmed the following:
+
+| Acceptance area | Final result |
+|---|---|
+| Infrastructure services and timers | 7 of 7 active |
+| Long-running application containers | 3 of 3 healthy |
+| Initialization containers | 3 of 3 exited successfully |
+| Failed systemd units | 0 |
+| Available host memory | Approximately 1.4 GiB |
+| Root filesystem utilization | 20% |
+| Swap utilization | 0 bytes |
+| Database migration | 443dac179894 |
+| Persisted datalogs | 1 |
+| Persisted telemetry samples | 1,902 |
+| Orphan telemetry samples | 0 |
+| Logical database checksums | 3 of 3 exact matches |
+| Infrastructure monitoring | 17 passed, 0 warnings, 0 failures |
+| Backup archive integrity | 2 of 2 verified |
+| External HTTPS connectivity | Passed |
+| TLS certificate verification | Passed |
+| Unauthenticated HTTPS requests | HTTP 401 |
+| Authenticated application and API access | Passed |
+| Fresh browser authentication retest | 5 of 5 passed |
+| Dashboard visualization and interaction | Passed |
+| Documentation and infrastructure version control | Passed |
+
+The final logical database checksums matched the previously
+verified independent restoration and host reboot baselines.
+
+The deployed application remains on its verified source baseline.
+Documentation-only changes do not require rebuilding application
+images or restarting production services.
+
+### Residual Risks and Follow-up Requirements
+
+The following limitations remain open:
+
+- High and critical dependency vulnerability findings require
+  remediation or documented disposition before public release.
+- Database backups remain on the production host.
+- The first unattended scheduled backup execution and retention
+  expiration have not yet been independently verified.
+- TLS renewal requires manual DNS-01 validation.
+- Infrastructure monitoring does not provide external notifications.
+- Recovery objectives remain provisional.
+- Concurrent public workload capacity has not been established.
+- Independent testing from an unauthorized external network
+  remains outstanding.
+- Precautionary rotation of the Caddy authentication password
+  remains a credential hygiene follow-up.
+
+### Acceptance Decision
+
+Phase 8 is complete for the approved restricted production scope.
+
+This acceptance does not authorize unrestricted public access or
+represent comprehensive security certification.
+
+Phase 9 will address vulnerability remediation, server-side access
+controls, public read-only demonstration functionality, abuse
+protection, presentation quality and public release verification.
