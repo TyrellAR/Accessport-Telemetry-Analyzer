@@ -12,7 +12,7 @@ A full-stack automotive telemetry analysis application that transforms raw COBB 
 
 Built with a layered Python backend and a typed React dashboard, the project emphasizes data integrity, efficient retrieval, maintainable architecture, and automated verification.
 
-**Development status:** Core application, quality assurance, PostgreSQL integration, migrations, containerization and local security hardening are complete. The latest local regression passed 349 tests and all three CI jobs passed. Restricted cloud deployment has been established and tested on DigitalOcean. Phase 8 final acceptance is complete for restricted production. Public release remains subject to Phase 9 security and demonstration requirements.
+**Development status:** The core application and read-only demonstration are implemented and deployed on DigitalOcean. The December 18, 2026 regression passed 349 local tests, and all three CI jobs passed. Restricted deployment acceptance is complete; unrestricted public access and the v1.0.0 release remain pending final security review.
 
 ## Public demonstration
 
@@ -22,16 +22,14 @@ The public demonstration provides read-only access to approved
 vehicle telemetry datasets, interactive charts, aggregate metrics,
 and paginated sensor data.
 
-Administrative operations require authorization. Existing datalogs
-remain private by default, and production API requests are rate limited.
+Administrative operations require server-side bearer-token authorization over a private SSH tunnel. The external HTTPS interface accepts only read requests, strips administrative credentials, and exposes only approved datalogs. Production API requests are rate limited.
 
-Public availability remains subject to final deployment and security
-acceptance.
+The demonstration is deployed and verified from approved sources. General public access has not been enabled; final security review and release approval are pending.
 
 ### Demonstration dataset
 
 The demonstration uses a sanitized recording from a Subaru WRX,
-available at `data/demo/wrx-demo.csv`.
+available at [`data/demo/wrx-demo.csv`](data/demo/wrx-demo.csv), containing 1,902 samples.
 
 The dataset retains numerical sensor measurements while removing
 original device, firmware and tune metadata. Timestamps represent
@@ -44,11 +42,11 @@ diagnosis or tuning recommendations.
 
 | Metric | Latest verified result |
 | --- | ---: |
-| Backend tests | 186 passed across verification runs |
+| Backend tests | 186 passed (including PostgreSQL tests) |
 | Frontend tests | 163 passed |
 | Frontend line coverage | 89.09% |
-| Initial JavaScript bundle | 238.27 kB (74.07 kB gzip) |
-| Initial JavaScript reduction | 63.4% |
+| Initial JavaScript bundle | 239.41 kB (74.54 kB gzip) |
+| Initial JavaScript reduction | 63.2% |
 | Maximum samples per new upload | 20,000 |
 
 [Features](#features) · [Architecture](#architecture) · [REST API](#rest-api) · [Local development](#local-development) · [Testing](#testing-and-quality-assurance) · [Roadmap](#development-roadmap)
@@ -119,12 +117,12 @@ The visualization is lazy-loaded, splitting chart-specific JavaScript and CSS fr
 
 | JavaScript artifact | Before code splitting | Latest build |
 | --- | ---: | ---: |
-| Initial bundle | 650.38 kB | 238.27 kB |
-| Initial bundle (gzip) | 190.70 kB | 74.07 kB |
+| Initial bundle | 650.38 kB | 239.41 kB |
+| Initial bundle (gzip) | 190.70 kB | 74.54 kB |
 | Deferred visualization | — | 412.34 kB |
-| Total JavaScript | 650.38 kB | 650.61 kB |
+| Total JavaScript | 650.38 kB | 651.75 kB |
 
-Initial JavaScript decreased by approximately **63.4%** (61.2% gzip). These are build artifact measurements, not measured browser startup latency improvements.
+Initial JavaScript decreased by approximately **63.2%** (60.9% gzip). These are build artifact measurements, not measured browser startup latency improvements.
 
 ## Restricted production deployment
 
@@ -133,12 +131,13 @@ ATA runs on a single Ubuntu 24.04 LTS host with 1 vCPU, 2 GB RAM and 50 GB stora
 ```mermaid
 flowchart TD
     A[Authorized client] -->|HTTPS| B[Cloud firewall and UFW]
-    B --> C[Host Caddy: TLS and authentication]
+    B --> C[Host Caddy: TLS and read-only API boundary]
     C -->|Loopback port 8080| D[Frontend container]
     D -->|Application network| E[FastAPI backend]
     E -->|Internal database network| F[(PostgreSQL 17)]
     F --> G[Persistent volume]
     F --> H[Scheduled logical backups]
+    J[Administrator] -->|SSH tunnel + bearer token| D
     I[systemd monitoring] -.-> C
     I -.-> E
     I -.-> F
@@ -154,7 +153,7 @@ The backend and database have no published host ports. Production credentials ar
 | Telemetry retrieval | Six pagination cases passed; all 1,902 timestamps matched the source |
 | Aggregate metrics | All 12 RPM, boost, AFR and coolant statistics matched independent database queries |
 | Negative requests | Nine invalid-input and request-boundary cases passed |
-| Access boundary | Unauthenticated HTTPS requests rejected; authorized upload and deletion verified |
+| Access boundary | Read-only HTTPS works from approved sources; private records and public mutations denied; private administrative access verified |
 | Backup restoration | Isolated PostgreSQL restore; all three logical table checksums matched |
 | Recovery | Individual container restarts and controlled host reboot verified |
 | Monitoring | 17 checks passed; simulated warning and critical disk thresholds verified |
@@ -164,7 +163,8 @@ The backend and database have no published host ports. Production credentials ar
 - Daily logical PostgreSQL backups with SHA-256 verification and 14-day retention; manual service execution and isolated restoration verified. Unattended scheduled backup execution has been verified.
 - Five-minute systemd monitoring with local journal reporting; automatic invocation verified.
 - Bounded Docker logs and persistent journal retention.
-- Publicly trusted TLS with restricted HTTPS access and documented manual DNS renewal.
+- Publicly trusted TLS with source-restricted HTTPS access and documented manual DNS renewal.
+- Public API route allowlist, private-by-default datalogs and server-side administrative authorization.
 - Separate database administration, migration and runtime identities.
 
 The environment is single-host, backups are currently stored on the same host, and monitoring does not deliver external alerts. Comprehensive load testing and full disaster recovery remain unverified. Outstanding high and critical scanner findings require reassessment before public release; scanner severity does not establish exploitability.
@@ -175,6 +175,7 @@ The environment is single-host, backups are currently stored on the same host, a
 - [Operational runbook](docs/operations.md) — monitoring, backups, restoration, updates and rollback.
 - [Phase 8 acceptance evidence](docs/phase-8-acceptance.md) — verified results, final acceptance and residual limitations.
 - [Security architecture and vulnerability management](docs/security.md) — historical and production findings, residual risks and public-release requirements.
+- [v1.0 release notes and acceptance checklist](docs/release-1.0.md) — release candidate status and remaining launch gates.
 
 ## Project structure
 
@@ -210,6 +211,7 @@ Accessport-Telemetry-Analyzer/
 │   ├── vitest.config.ts
 │   └── vite.config.ts
 ├── data/
+│   ├── demo/                   # Sanitized demonstration telemetry
 │   └── sample/
 ├── docs/                     # Deployment, operations, security and acceptance
 ├── infrastructure/           # Operational scripts, systemd units and config templates
@@ -233,6 +235,8 @@ Accessport-Telemetry-Analyzer/
 | DELETE | `/api/logs/{id}` | Delete a datalog and its samples |
 | GET | `/api/logs/{id}/telemetry` | Retrieve paginated telemetry |
 | GET | `/api/logs/{id}/metrics` | Retrieve aggregate statistics |
+
+In production, public HTTPS exposes only approved datalog read routes; API documentation is disabled and administrative mutations require a valid token through the private loopback interface. Local development has a separate configuration.
 
 ### Telemetry pagination
 
@@ -268,7 +272,7 @@ GET /api/logs/42/metrics
 
 Returns statistics for `boost`, `rpm`, `afr`, and `coolant_temp`, each containing `minimum`, `maximum`, and `average`. Existing empty datalogs return null statistics; nonexistent datalogs return HTTP 404.
 
-Interactive Swagger documentation is available at `http://127.0.0.1:8000/docs` when the backend is running.
+Interactive Swagger documentation is available at `http://127.0.0.1:8000/docs` in local development; it is disabled in production.
 
 ## Local development
 
@@ -318,13 +322,13 @@ docker compose --env-file .env.docker up -d --build
 docker compose --env-file .env.docker ps -a
 ```
 
-Open `http://127.0.0.1:8080` with the default port configuration. Stop with `docker compose --env-file .env.docker down` without `-v` to retain database storage.
+Open `http://127.0.0.1:8080` with the default port configuration. Select **Admin access** and enter the administrative API token from your local environment file to upload or delete datalogs. Newly uploaded datalogs are private by default. Stop with `docker compose --env-file .env.docker down` without `-v` to retain database storage.
 
 The hardened deployment preserved the existing 1,902 telemetry samples during image replacement. Backup restoration and fresh deployment were also tested. See [Security architecture and vulnerability management](docs/security.md) for residual findings and deployment requirements. This local configuration is not approved for unrestricted public access.
 
 ## Testing and quality assurance
 
-Latest local verification: December 16, 2026. Implementation milestone: [`6f2fb24`](https://github.com/TyrellAR/Accessport-Telemetry-Analyzer/commit/6f2fb24).
+Latest local verification: December 18, 2026. Application release candidate: [`48d9645`](https://github.com/TyrellAR/Accessport-Telemetry-Analyzer/commit/48d9645).
 
 | Layer | Framework | Tests | Status |
 | --- | --- | ---: | --- |
@@ -407,7 +411,7 @@ The workflow generates four downloadable artifacts:
 - Compiled frontend production build.
 - Playwright browser test reports and available failure diagnostics.
 
-CI run #10 for commit `6f2fb24` completed successfully in 1 minute 36 seconds on December 16, 2026. Backend, frontend and Playwright jobs all passed. The browser suite has nine established tests; the latest run summary confirms job success rather than an individual test count.
+[CI run #18](https://github.com/TyrellAR/Accessport-Telemetry-Analyzer/actions/runs/50262141792) for commit `c76083c` completed successfully on December 18, 2026. Backend, frontend and Playwright jobs all passed. The browser suite has nine established tests; the latest run summary confirms job success rather than an individual test count.
 
 The Continuous Integration badge reflects live workflow status. Test-count and coverage badges represent the most recently documented verification results.
 
@@ -423,7 +427,7 @@ The Continuous Integration badge reflects live workflow status. Test-count and c
 | 6. Testing and quality assurance | Complete |
 | 7. Infrastructure and CI/CD | Complete (local deployment and CI) |
 | 8. Production deployment | Complete — restricted production accepted |
-| 9. Public demonstration and release | In progress |
+| 9. Public demonstration and release | Demonstration deployed and verified; final security review and public release pending |
 
 ### Version 1.0 release milestones
 
@@ -434,18 +438,17 @@ The Continuous Integration badge reflects live workflow status. Test-count and c
 - [x] Configure PostgreSQL, Alembic migrations and environment settings.
 - [x] Containerize backend and frontend with Docker Compose.
 - [x] Verify local security hardening, upload restrictions and backup restoration.
-- [ ] Reassess residual vulnerabilities before public deployment.
-- [ ] Benchmark large-datalog performance.
 - [x] Deploy restricted production with HTTPS, monitoring and backup scheduling.
 - [x] Verify isolated database restoration and controlled server reboot recovery.
 - [x] Complete Phase 8 final acceptance.
 - [x] Implement read-only public demonstration and protect mutation endpoints.
-- [ ] Verify public-release abuse controls and security requirements.
-- [ ] Publish screenshots, live demo and versioned release.
+- [x] Verify the deployed read-only demonstration, private administrative boundary and production monitoring.
+- [ ] Complete the targeted residual-risk review, including remaining request-body handling verification, and approve public exposure.
+- [ ] Capture sanitized screenshots, enable and verify public access after approval, and publish the versioned release.
 
 ## Future research and enhancements
 
-Beyond Version 1.0, potential directions include vehicle profiles, datalog and tune comparisons, digital signal processing, anomaly detection, exportable reports, real-time ingestion, CAN bus integration, and embedded sensor acquisition.
+Beyond Version 1.0, potential directions include large-datalog and load benchmarking, vehicle profiles, datalog and tune comparisons, digital signal processing, anomaly detection, exportable reports, real-time ingestion, CAN bus integration, and embedded sensor acquisition.
 
 ## Important note
 

@@ -2,7 +2,7 @@
 
 ## 1. Operational Overview
 
-Accessport Telemetry Analyzer (ATA) operates on a single DigitalOcean Ubuntu host using Docker Compose, PostgreSQL, FastAPI, React and Caddy. Phase 8 is a restricted production deployment, not an unrestricted public release.
+Accessport Telemetry Analyzer (ATA) operates on a single DigitalOcean Ubuntu host using Docker Compose, PostgreSQL, FastAPI, React and Caddy. The Phase 9 read-only demonstration is deployed under source restrictions; unrestricted public access is not approved.
 
 | Objective | Initial target |
 |---|---|
@@ -37,14 +37,23 @@ From an authorized external client:
 ```bash
 curl --silent --show-error --output /dev/null \
     --write-out '%{http_code}\n' https://ata.bracketsoftware.dev/
-curl --fail --user tyrell https://ata.bracketsoftware.dev/api/logs
+curl --fail https://ata.bracketsoftware.dev/api/logs
 ```
 
-The first request should return 401; the second prompts for the authentication password and should return the datalog list. A 401 confirms the authentication boundary, not database health. Never disable TLS verification as a routine diagnostic. Use an approved source network.
+The first request should return 200; the second should return only approved demonstration datalogs. Verify the private data and mutation boundaries using the monitoring script. Never disable TLS verification as a routine diagnostic. Use an approved source network.
+
+For private administration, open an SSH tunnel from the administrative workstation (the SSH host alias must already be configured):
+
+```bash
+ssh -N -o ExitOnForwardFailure=yes \
+    -L 127.0.0.1:8081:127.0.0.1:8080 ata-production-01
+```
+
+Open `http://127.0.0.1:8081`, choose **Admin access**, and supply the token securely from the production environment file. Do not expose it in command-line arguments, screenshots or logs. Exit admin mode and close the tunnel when finished.
 
 ## 3. Infrastructure Monitoring
 
-The root-owned `/usr/local/sbin/ata-monitor.sh` runs through `ata-monitor.service` and `ata-monitor.timer` approximately every five minutes. Its 17 checks cover required services, disk and memory, container state and OOM status, frontend health, backend readiness, HTTPS authentication, backup integrity and freshness, and certificate expiration.
+The root-owned `/usr/local/sbin/ata-monitor.sh` runs through `ata-monitor.service` and `ata-monitor.timer` approximately every five minutes. Its 17 checks cover required services, disk and memory, container state and OOM status, frontend health, backend readiness, HTTPS read-only access boundaries, backup integrity and freshness, and certificate expiration.
 
 | Metric | Warning | Critical |
 |---|---|---|
@@ -60,7 +69,7 @@ sudo journalctl -u ata-monitor.service -n 30 --no-pager
 systemctl list-timers ata-monitor.timer --all
 ```
 
-Healthy and warning results exit 0; critical results exit 1. Review warning messages even when systemd reports success. Monitoring neither performs automatic remediation nor delivers external alerts. The HTTPS check expects 401 and must be revised when the public demo is introduced.
+Healthy and warning results exit 0; critical results exit 1. Review warning messages even when systemd reports success. Monitoring neither performs automatic remediation nor delivers external alerts. The updated HTTPS check expects the dashboard to return 200, a known private datalog to return 404, and a public upload attempt to return 405. If the monitored private record changes, review the test fixture and update the script deliberately.
 
 ## 4. Logging and Retention
 
@@ -173,7 +182,7 @@ sudo docker restart ata-backend-1
 sudo docker inspect --format '{{.State.Health.Status}}' ata-backend-1
 ```
 
-Use the corresponding container name for frontend or database recovery. Database restarts interrupt active connections and should be planned. Verify the frontend health endpoint, authenticated API, telemetry counts and metrics after each restart. Container health checks do not themselves restart unhealthy containers.
+Use the corresponding container name for frontend or database recovery. Database restarts interrupt active connections and should be planned. Verify the frontend health endpoint, approved read API and private administrative boundary, telemetry counts and metrics after each restart. Container health checks do not themselves restart unhealthy containers.
 
 For a planned host reboot, verify SSH socket activation, firewall rules, service enablement, backups and console recovery access first. Reconnect after reboot and repeat health, data integrity, timer and external HTTPS checks. Phase 8 verified individual container restarts and a controlled host reboot without loss of the tested data. Abrupt power loss and concurrent-write recovery were not tested.
 
@@ -204,7 +213,7 @@ sudo install -o root -g caddy -m 640 \
 sudo caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
 ```
 
-Only after successful validation, restart Caddy (`sudo systemctl restart caddy`), because its administration API is disabled. Verify external TLS, authentication and application access. If validation or restart fails, restore the previous matching certificate/key pair and validate before restarting. Remove only the temporary challenge TXT record when no longer needed. Keep private keys restricted; never publish them. Renewal itself has not yet been exercised.
+Only after successful validation, restart Caddy (`sudo systemctl restart caddy`), because its administration API is disabled. Verify external TLS and the read-only application boundary. If validation or restart fails, restore the previous matching certificate/key pair and validate before restarting. Remove only the temporary challenge TXT record when no longer needed. Keep private keys restricted; never publish them. Renewal itself has not yet been exercised.
 
 ## 9. Application Updates
 
@@ -212,7 +221,7 @@ Use a planned maintenance window. Review CI results, security findings and migra
 
 From `/opt/ata`, fetch using the dedicated deploy key, review the target commit and check out the reviewed revision. Validate Compose configuration with `config --quiet` and the production env file. Build backend and frontend sequentially, scan resulting images, and review findings. Follow the provisioning/migration/grant dependency chain in [deployment.md](deployment.md), ensuring initialization containers actually run when required and exit successfully. Stop application writes before incompatible migrations. Do not assume an existing exited initialization container has rerun.
 
-Verify health, external TLS/authentication, ingestion, pagination, metrics, deletion controls, resource usage and monitoring. Record the accepted release commit and exact image IDs. Do not prune rollback images or remove volumes during an update. Never print resolved Compose secrets.
+Verify health, external TLS and read-only authorization, private ingestion, pagination, metrics, deletion controls, resource usage and monitoring. Record the accepted release commit and exact image IDs. Do not prune rollback images or remove volumes during an update. Never print resolved Compose secrets.
 
 ## 10. Deployment Rollback
 
@@ -233,10 +242,10 @@ Document the root cause, remediation, verification and preventive follow-up. Esc
 - Single host; no high availability or offsite backups.
 - Recovery objectives are provisional; full disaster recovery and release rollback are untested.
 - Manual DNS-based TLS renewal; no external alert delivery.
-- Daily unattended backup execution and long-term retention were not yet observed at Phase 8 acceptance.
+- Daily unattended backup execution has since been observed; long-term retention remains unverified.
 - No comprehensive load, concurrency or abrupt-power-loss testing.
 - Unresolved dependency vulnerabilities; restricted access only.
-- Reverse-proxy authentication is not application-level authorization.
+- Single administrative token; no multi-user account or tenant isolation model.
 - Root-owned operational scripts depend on fixed container names and deployment domain.
 
-See [deployment.md](deployment.md), [security.md](security.md) and [phase-8-acceptance.md](phase-8-acceptance.md). Reassess these limitations before opening public access.
+See [deployment.md](deployment.md), [security.md](security.md), [phase-8-acceptance.md](phase-8-acceptance.md) and [release-1.0.md](release-1.0.md). Reassess these limitations before opening public access.

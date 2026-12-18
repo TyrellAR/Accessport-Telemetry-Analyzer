@@ -262,7 +262,7 @@ Before widening network access:
 6. Verify external network exposure, TLS, response headers, service health, monitoring expectations and recovery readiness after access-control changes.
 7. Review public documentation and sample data for credentials, private information and sensitive operational details.
 
-The current monitor expects HTTP 401 from unauthenticated HTTPS requests; update its acceptance criteria when the public read-only boundary changes.
+The Phase 9 monitoring update now verifies the HTTPS read-only boundary rather than the former Phase 8 HTTP 401 check. See the acceptance results below; the final public-exposure decision remains open.
 
 ## 12. Related Documentation
 
@@ -270,7 +270,7 @@ The current monitor expects HTTP 401 from unauthenticated HTTPS requests; update
 - [Operational Runbook](operations.md)
 - [Phase 8 Acceptance](phase-8-acceptance.md)
 
-## Phase 9 production security acceptance
+## Phase 9 restricted demonstration security assessment
 
 Assessment date: December 18, 2026.
 

@@ -5,9 +5,7 @@
 Accessport Telemetry Analyzer (ATA) is deployed as a containerized,
 single-host application on DigitalOcean.
 
-The Phase 8 deployment establishes a restricted production environment for
-application validation, infrastructure testing, and operational
-reliability verification.
+Phase 8 established the restricted production environment. Phase 9 deployed the read-only demonstration and private administrative interface. This guide reflects the current restricted configuration; historical acceptance evidence remains in phase-8-acceptance.md.
 
 Public access is intentionally restricted until the security and public
 demonstration requirements of Phase 9 are satisfied.
@@ -52,7 +50,7 @@ Ubuntu Host Firewall (UFW)
 Host Caddy Reverse Proxy
        |
        | TLS termination
-       | HTTP Basic Authentication
+       | Read-only HTTP boundary (GET/HEAD)
        |
        v
 127.0.0.1:8080
@@ -85,7 +83,9 @@ The restricted production environment implements:
 - Source-restricted cloud firewall rules.
 - Host firewall with default-deny incoming traffic.
 - HTTPS encryption using publicly trusted certificates.
-- Reverse-proxy authentication.
+- External read-only API allowlist and administrative credential stripping.
+- Private administrative access via SSH tunneling and server-side bearer-token authorization.
+- Private-by-default datalogs and explicitly approved demonstration data.
 - Non-root frontend and backend containers.
 - Restricted container capabilities.
 - Separate application and database networks.
@@ -196,7 +196,7 @@ Required database credentials include:
 - Database migration role password.
 - Database runtime role password.
 
-Generate three independent cryptographically secure passwords using:
+Generate three independent cryptographically secure passwords and a separate administrative API token using:
 
 ```bash
 openssl rand -hex 32
@@ -208,7 +208,7 @@ Generate and store credentials securely on the production server.
 Do not reuse development credentials or expose generated passwords
 in logs, screenshots, or source control.
 
-The production environment file must have permissions of 600
+Set `PUBLIC_DEMO_MODE=true` and assign the separately generated token to `ADMIN_API_TOKEN`. The production environment file must have permissions of 600
 and remain excluded from Git.
 
 Production settings disable application debugging and SQL
@@ -348,14 +348,16 @@ Comprehensive concurrent-load and capacity testing remain pending.
 
 The host Caddy instance provides the external HTTPS entry point.
 
-The restricted configuration:
+The current Phase 9 configuration (still source-restricted by the firewalls):
 
 - Listens on TCP port 443.
 - Supports HTTP/1.1 and HTTP/2.
 - Disables the Caddy administration API.
 - Disables automatic HTTP redirects.
 - Uses explicitly managed Let's Encrypt certificates.
-- Requires HTTP Basic Authentication.
+- Accepts only GET and HEAD requests at the external interface.
+- Allows only approved datalog read API routes.
+- Configures request/header limits and timeouts.
 - Removes Authorization headers before proxying.
 - Forwards requests to 127.0.0.1:8080.
 - Produces structured JSON access logs.
@@ -364,8 +366,7 @@ The sanitized configuration template is located at:
 
     infrastructure/config/Caddyfile.example
 
-Populate authentication placeholders securely before installation.
-Never commit production authentication hashes or private keys.
+Review the deployment hostname and certificate paths before installation. Never commit production secrets or private keys. The former Phase 8 Basic Authentication boundary has been replaced by the Phase 9 read-only interface; administrative access does not traverse the external proxy.
 
 Production file permissions:
 
@@ -376,7 +377,7 @@ Production file permissions:
 | Deployed certificate | root:caddy | 640 |
 | Deployed private key | root:caddy | 640 |
 
-Validate the populated configuration:
+Validate the configuration:
 
 ```bash
 sudo caddy validate \
@@ -481,8 +482,9 @@ Verify the following before accepting a deployment:
 - Backend and database ports are not publicly published.
 - The frontend port is bound to loopback.
 - HTTPS certificate validation succeeds.
-- Unauthorized HTTPS requests return HTTP 401.
-- Authorized application requests succeed.
+- From an approved source, HTTPS dashboard and approved datalog reads succeed.
+- Private datalog reads return 404 and public mutation requests return 405.
+- Administrative access via the private SSH tunnel and valid bearer token succeeds.
 - Telemetry ingestion and persistence function correctly.
 - Backup and monitoring services execute successfully.
 - Operational timers are enabled.
@@ -501,8 +503,7 @@ sudo systemctl list-timers --all
 
 ## 14. Deployment Limitations
 
-The Phase 8 deployment is restricted and is not approved
-for unrestricted public access.
+The Phase 9 demonstration is deployed and remains restricted; it is not yet approved for unrestricted public access.
 
 Known limitations include:
 
@@ -513,7 +514,7 @@ Known limitations include:
 - Unresolved dependency vulnerability findings.
 - No comprehensive load testing.
 - Manual deployment and rollback procedures.
-- Reverse-proxy authentication rather than application-level authorization.
+- Single administrative token rather than a multi-user identity and authorization system.
 - No independently reproduced deployment on a second server.
 
 These limitations are tracked in the operational and security
@@ -524,3 +525,4 @@ documentation.
 - [Operational Runbook](operations.md)
 - [Phase 8 Acceptance](phase-8-acceptance.md)
 - [Security Documentation](security.md)
+- [v1.0 release checklist](release-1.0.md)
