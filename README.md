@@ -4,7 +4,7 @@
 ![FastAPI](https://img.shields.io/badge/FastAPI-backend-009688?logo=fastapi&logoColor=white)
 ![React](https://img.shields.io/badge/React-frontend-61DAFB?logo=react&logoColor=black)
 ![TypeScript](https://img.shields.io/badge/TypeScript-typed-3178C6?logo=typescript&logoColor=white)
-![Automated tests](https://img.shields.io/badge/local_tests-317_passed-brightgreen)
+![Automated tests](https://img.shields.io/badge/local_tests-349_passed-brightgreen)
 ![Frontend line coverage](https://img.shields.io/badge/frontend_line_coverage-90.34%25-brightgreen)
 [![Continuous Integration](https://github.com/TyrellAR/Accessport-Telemetry-Analyzer/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/TyrellAR/Accessport-Telemetry-Analyzer/actions/workflows/ci.yml)
 
@@ -14,12 +14,38 @@ Built with a layered Python backend and a typed React dashboard, the project emp
 
 **Development status:** Core application, quality assurance, PostgreSQL integration, migrations, containerization and local security hardening are complete. The latest local regression passed 317 tests and all three CI jobs passed. Restricted cloud deployment has been established and tested on DigitalOcean. Phase 8 final acceptance is complete for restricted production. Public release remains subject to Phase 9 security and demonstration requirements.
 
+## Public demonstration
+
+**Planned live demo:** https://ata.bracketsoftware.dev
+
+The public demonstration provides read-only access to approved
+vehicle telemetry datasets, interactive charts, aggregate metrics,
+and paginated sensor data.
+
+Administrative operations require authorization. Existing datalogs
+remain private by default, and production API requests are rate limited.
+
+Public availability remains subject to final deployment and security
+acceptance.
+
+### Demonstration dataset
+
+The demonstration uses a sanitized recording from a Subaru WRX,
+available at `data/demo/wrx-demo.csv`.
+
+The dataset retains numerical sensor measurements while removing
+original device, firmware and tune metadata. Timestamps represent
+elapsed recording time rather than calendar dates.
+
+The data is intended for engineering demonstration, not vehicle
+diagnosis or tuning recommendations.
+
 ## Engineering highlights
 
 | Metric | Latest verified result |
 | --- | ---: |
-| Backend tests | 158 passed |
-| Frontend tests | 159 passed |
+| Backend tests | 186 passed across verification runs |
+| Frontend tests | 163 passed |
 | Frontend line coverage | 90.34% |
 | Initial JavaScript bundle | 238.27 kB (74.07 kB gzip) |
 | Initial JavaScript reduction | 63.4% |
@@ -135,7 +161,7 @@ The backend and database have no published host ports. Production credentials ar
 
 ### Operational safeguards
 
-- Daily logical PostgreSQL backups with SHA-256 verification and 14-day retention; manual service execution and isolated restoration verified. First unattended scheduled backup remains to be observed.
+- Daily logical PostgreSQL backups with SHA-256 verification and 14-day retention; manual service execution and isolated restoration verified. Unattended scheduled backup execution has been verified.
 - Five-minute systemd monitoring with local journal reporting; automatic invocation verified.
 - Bounded Docker logs and persistent journal retention.
 - Publicly trusted TLS with restricted HTTPS access and documented manual DNS renewal.
@@ -285,7 +311,7 @@ Open `http://localhost:5173`. The Vite development proxy forwards API requests t
 
 Docker Compose runs PostgreSQL, one-shot provisioning/migration/grant services, FastAPI and Caddy. The database and backend have no published host ports; the frontend binds to loopback. Application containers run as non-root with dropped capabilities and no-new-privileges. Database administration, migration and runtime identities are separated.
 
-Copy `.env.docker.example` to `.env.docker`, replace all three password placeholders with distinct securely generated passwords (for example, run `openssl rand -hex 32` separately for each), and restrict the file to owner access (`chmod 600 .env.docker`). Never commit this file.
+Copy `.env.docker.example` to `.env.docker`, replace all three password placeholders with distinct securely generated passwords (for example, run `openssl rand -hex 32` separately for each), and restrict the file to owner access (`chmod 600 .env.docker`). Never commit this file. Generate a separate administrative API token using `openssl rand -hex 32` and assign it to `ADMIN_API_TOKEN` in `.env.docker`.
 
 ```bash
 docker compose --env-file .env.docker up -d --build
@@ -397,7 +423,7 @@ The Continuous Integration badge reflects live workflow status. Test-count and c
 | 6. Testing and quality assurance | Complete |
 | 7. Infrastructure and CI/CD | Complete (local deployment and CI) |
 | 8. Production deployment | Complete — restricted production accepted |
-| 9. Public demonstration and release | Planned |
+| 9. Public demonstration and release | In progress |
 
 ### Version 1.0 release milestones
 
@@ -413,7 +439,7 @@ The Continuous Integration badge reflects live workflow status. Test-count and c
 - [x] Deploy restricted production with HTTPS, monitoring and backup scheduling.
 - [x] Verify isolated database restoration and controlled server reboot recovery.
 - [x] Complete Phase 8 final acceptance.
-- [ ] Implement read-only public demonstration and protect mutation endpoints.
+- [x] Implement read-only public demonstration and protect mutation endpoints.
 - [ ] Verify public-release abuse controls and security requirements.
 - [ ] Publish screenshots, live demo and versioned release.
 

@@ -51,6 +51,21 @@ export default function App() {
             {isAdmin ? "Exit admin mode" : "Admin access"}
           </button>
         )}
+        {!isAdmin && (
+          <p className="app-demo-guide">
+            Select a demonstration datalog to explore vehicle metrics,
+            interactive sensor charts, and recorded telemetry.
+          </p>
+        )}
+
+        <a
+          className="app-source-link"
+          href="https://github.com/TyrellAR/Accessport-Telemetry-Analyzer"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          View source on GitHub
+        </a>
       </header>
 
       <Dashboard key={isAdmin ? "admin" : "public"} isAdmin={isAdmin} />
