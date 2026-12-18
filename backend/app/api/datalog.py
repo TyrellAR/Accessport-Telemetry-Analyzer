@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from backend.app.core.security import is_admin, require_admin
 from backend.app.database.database import get_db
 from backend.app.database.repositories.datalog import DatalogRepository
 from backend.app.schemas.datalog import DatalogResponse, TelemetryPageResponse
@@ -28,19 +29,31 @@ router = APIRouter(
 
 
 @router.get("", response_model=list[DatalogResponse])
-def get_datalogs(db: Session = Depends(get_db)):
-    """Return all datalogs."""
+def get_datalogs(
+    db: Session = Depends(get_db),
+    admin: bool = Depends(is_admin),
+):
+    """Return datalogs accessible to the requester."""
+
     repository = DatalogRepository(db)
 
-    return repository.get_all()
+    return repository.get_all(public_only=not admin)
 
 
 @router.get("/{datalog_id}", response_model=DatalogResponse)
-def get_datalog(datalog_id: int, db: Session = Depends(get_db)):
-    """Return a datalog by ID."""
+def get_datalog(
+    datalog_id: int,
+    db: Session = Depends(get_db),
+    admin: bool = Depends(is_admin),
+):
+    """Return an accessible datalog by ID."""
+
     repository = DatalogRepository(db)
 
-    datalog = repository.get_by_id(datalog_id)
+    datalog = repository.get_by_id(
+        datalog_id,
+        public_only=not admin,
+    )
 
     if datalog is None:
         raise HTTPException(
@@ -60,12 +73,16 @@ def get_datalog_telemetry(
     limit: int = Query(default=100, ge=1, le=1000),
     offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
+    admin: bool = Depends(is_admin),
 ) -> TelemetryPageResponse:
     """Return a paginated collection of telemetry samples."""
 
     repository = DatalogRepository(db)
 
-    datalog = repository.get_by_id(datalog_id)
+    datalog = repository.get_by_id(
+        datalog_id,
+        public_only=not admin,
+    )
 
     if datalog is None:
         raise HTTPException(
@@ -96,13 +113,14 @@ def get_datalog_telemetry(
 def get_datalog_metrics(
     datalog_id: int,
     db: Session = Depends(get_db),
+    admin: bool = Depends(is_admin),
 ):
     """Return aggregated telemetry statistics for a datalog."""
 
     repository = DatalogRepository(db)
     metrics_service = TelemetryMetricsServices(repository)
 
-    metrics = metrics_service.get_metrics(datalog_id)
+    metrics = metrics_service.get_metrics(datalog_id, public_only=not admin)
 
     if metrics is None:
         raise HTTPException(
@@ -112,7 +130,7 @@ def get_datalog_metrics(
     return metrics
 
 
-@router.delete("/{datalog_id}")
+@router.delete("/{datalog_id}", dependencies=[Depends(require_admin)])
 def delete_datalog(
     datalog_id: int,
     db: Session = Depends(get_db),
@@ -133,7 +151,9 @@ def delete_datalog(
     return {"detail": "Datalog deleted"}
 
 
-@router.post("/upload", response_model=DatalogResponse)
+@router.post(
+    "/upload", response_model=DatalogResponse, dependencies=[Depends(require_admin)]
+)
 def upload_datalog(
     file: UploadFile = File(...),
     db: Session = Depends(get_db),

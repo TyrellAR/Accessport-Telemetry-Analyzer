@@ -17,6 +17,8 @@ def isolate_environment(monkeypatch):
         "DATABASE_ECHO",
         "DATABASE_POOL_SIZE",
         "DATABASE_MAX_OVERFLOW",
+        "ADMIN_API_TOKEN",
+        "PUBLIC_DEMO_MODE",
     )
 
     for variable in variables:
@@ -124,10 +126,14 @@ def test_valid_production_configuration():
         _env_file=None,
         app_env="production",
         database_url=("postgresql+psycopg://ata:password@localhost:5432/ata"),
+        public_demo_mode=True,
+        admin_api_token="a" * 64,
     )
 
     assert settings.app_env == "production"
     assert settings.debug is False
+    assert settings.public_demo_mode is True
+    assert settings.admin_api_token is not None
 
 
 @pytest.mark.parametrize(
@@ -169,3 +175,28 @@ def test_database_credentials_are_masked():
 
     assert "secret-password" not in repr(settings)
     assert "secret-password" not in str(settings)
+
+
+@pytest.mark.parametrize(
+    ("public_mode", "token", "message"),
+    [
+        (False, "a" * 64, "Production requires public demo mode"),
+        (True, None, "Production requires a strong admin API token"),
+        (True, "weak", "Production requires a strong admin API token"),
+    ],
+)
+def test_production_requires_secure_demo_configuration(
+    public_mode,
+    token,
+    message,
+):
+    with pytest.raises(ValidationError, match=message):
+        Settings(
+            _env_file=None,
+            app_env="production",
+            debug=False,
+            database_echo=False,
+            database_url=("postgresql+psycopg://ata:password@localhost:5432/ata"),
+            public_demo_mode=public_mode,
+            admin_api_token=token,
+        )

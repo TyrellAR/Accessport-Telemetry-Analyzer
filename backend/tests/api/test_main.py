@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
 from backend.app.api import datalog as datalog_api
+from backend.app.core.config import Settings, get_settings
 from backend.app.database.database import get_db
 from backend.app.database.models import Base, DatalogModel, TelemetrySampleModel
 from backend.app.main import app
@@ -33,6 +34,62 @@ def override_get_db(test_db):
             yield session
 
     return _get_db
+
+
+@pytest.fixture
+def public_demo_client(test_db):
+    """Provide an isolated API client with public demo access enabled."""
+
+    token = "a" * 64
+
+    settings = Settings(
+        _env_file=None,
+        app_env="testing",
+        public_demo_mode=True,
+        admin_api_token=token,
+    )
+
+    with Session(test_db) as session:
+        public_log = DatalogModel(
+            filename="public.csv",
+            is_public=True,
+        )
+
+        private_log = DatalogModel(
+            filename="private.csv",
+        )
+
+        for datalog in (public_log, private_log):
+            datalog.telemetry_samples.append(
+                TelemetrySampleModel(
+                    timestamp=1.0,
+                    rpm=3000.0,
+                    boost=5.0,
+                    afr=14.7,
+                    coolant_temp=190.0,
+                )
+            )
+
+        session.add_all([public_log, private_log])
+        session.commit()
+
+        public_id = public_log.id
+        private_id = private_log.id
+
+        assert private_log.is_public is False
+
+    previous_overrides = app.dependency_overrides.copy()
+
+    app.dependency_overrides[get_db] = override_get_db(test_db)
+    app.dependency_overrides[get_settings] = lambda: settings
+
+    try:
+        with TestClient(app) as demo_client:
+            yield demo_client, public_id, private_id, token
+
+    finally:
+        app.dependency_overrides.clear()
+        app.dependency_overrides.update(previous_overrides)
 
 
 client = TestClient(app)
@@ -1264,3 +1321,162 @@ def test_upload_cleans_up_temporary_file(
     assert len(captured_paths) == 1
 
     assert not captured_paths[0].exists()
+
+
+def test_public_demo_lists_only_public_datalogs(public_demo_client):
+    client, public_id, _, _ = public_demo_client
+
+    response = client.get("/api/logs")
+
+    assert response.status_code == 200
+    assert [log["id"] for log in response.json()] == [public_id]
+
+
+@pytest.mark.parametrize(
+    "suffix",
+    ["", "/telemetry", "/metrics"],
+)
+def test_public_demo_can_read_public_data(public_demo_client, suffix):
+    client, public_id, _, _ = public_demo_client
+
+    response = client.get(f"/api/logs/{public_id}{suffix}")
+
+    assert response.status_code == 200
+
+
+@pytest.mark.parametrize(
+    "suffix",
+    ["", "/telemetry", "/metrics"],
+)
+def test_public_demo_cannot_read_private_data(public_demo_client, suffix):
+    client, _, private_id, _ = public_demo_client
+
+    response = client.get(f"/api/logs/{private_id}{suffix}")
+
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Datalog not found"}
+
+
+@pytest.mark.parametrize(
+    "headers",
+    [
+        {},
+        {"Authorization": "Bearer invalid-token"},
+    ],
+)
+def test_public_demo_rejects_mutations(public_demo_client, headers):
+    client, public_id, private_id, token = public_demo_client
+
+    upload = client.post(
+        "/api/logs/upload",
+        files={
+            "file": (
+                "test.csv",
+                b"Time (sec),RPM\n0,3000\n",
+                "text/csv",
+            )
+        },
+        headers=headers,
+    )
+
+    assert upload.status_code == 403
+
+    for datalog_id in (public_id, private_id):
+        response = client.delete(
+            f"/api/logs/{datalog_id}",
+            headers=headers,
+        )
+
+        assert response.status_code == 403
+
+    response = client.get(
+        "/api/logs",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 200
+    assert len(response.json()) == 2
+
+
+def test_admin_can_list_public_and_private_data(public_demo_client):
+    client, public_id, private_id, token = public_demo_client
+
+    response = client.get(
+        "/api/logs",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 200
+
+    assert {log["id"] for log in response.json()} == {
+        public_id,
+        private_id,
+    }
+
+
+@pytest.mark.parametrize(
+    "suffix",
+    ["", "/telemetry", "/metrics"],
+)
+def test_admin_can_read_private_data(public_demo_client, suffix):
+    client, _, private_id, token = public_demo_client
+
+    response = client.get(
+        f"/api/logs/{private_id}{suffix}",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 200
+
+
+def test_admin_can_delete_private_data(public_demo_client):
+    client, _, private_id, token = public_demo_client
+
+    headers = {"Authorization": f"Bearer {token}"}
+
+    response = client.delete(
+        f"/api/logs/{private_id}",
+        headers=headers,
+    )
+
+    assert response.status_code == 200
+
+    response = client.get(
+        f"/api/logs/{private_id}",
+        headers=headers,
+    )
+
+    assert response.status_code == 404
+
+
+def test_admin_upload_is_private_by_default(public_demo_client):
+    client, _, _, token = public_demo_client
+
+    headers = {"Authorization": f"Bearer {token}"}
+
+    with open("data/sample/datalog57.csv", "rb") as file:
+        response = client.post(
+            "/api/logs/upload",
+            files={
+                "file": (
+                    "datalog57.csv",
+                    file,
+                    "text/csv",
+                )
+            },
+            headers=headers,
+        )
+
+    assert response.status_code == 200
+
+    datalog_id = response.json()["id"]
+
+    assert client.get(f"/api/logs/{datalog_id}").status_code == 404
+
+    assert (
+        client.get(
+            f"/api/logs/{datalog_id}",
+            headers=headers,
+        ).status_code
+        == 200
+    )

@@ -22,6 +22,7 @@ class Datalog:
     """
 
     filename: str
+
     metadata: DatalogMetadata
     telemetry: pd.DataFrame
 

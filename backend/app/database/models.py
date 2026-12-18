@@ -4,7 +4,15 @@ SQLAlchemy database models for Accessport telemetry
 
 from datetime import datetime, timezone
 
-from sqlalchemy import DateTime, Float, ForeignKey, Integer, String
+from sqlalchemy import (
+    Boolean,
+    DateTime,
+    Float,
+    ForeignKey,
+    Integer,
+    String,
+    false,
+)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -26,6 +34,12 @@ class DatalogModel(Base):
     )
 
     filename: Mapped[str] = mapped_column(String(255))
+    is_public: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        default=False,
+        server_default=false(),
+    )
 
     accessport_model: Mapped[str | None] = mapped_column(String(100))
     firmware_version: Mapped[str | None] = mapped_column(String(100))

@@ -205,3 +205,33 @@ def test_postgresql_migration_lifecycle():
                     connection.execute(text(f'DROP DATABASE "{database_name}"'))
         finally:
             admin_engine.dispose()
+
+
+def test_existing_datalog_becomes_private_after_upgrade(tmp_path):
+    database_url = f"sqlite:///{tmp_path / 'visibility.db'}"
+
+    run_alembic(database_url, "upgrade", "443dac179894")
+
+    engine = create_engine(database_url, hide_parameters=True)
+
+    try:
+        with engine.begin() as connection:
+            connection.execute(
+                text(
+                    "INSERT INTO datalogs (filename, created_at) "
+                    "VALUES (:filename, CURRENT_TIMESTAMP)"
+                ),
+                {"filename": "existing.csv"},
+            )
+
+        run_alembic(database_url, "upgrade", "head")
+
+        with Session(engine) as session:
+            datalog = session.get(DatalogModel, 1)
+
+            assert datalog is not None
+            assert datalog.filename == "existing.csv"
+            assert datalog.is_public is False
+
+    finally:
+        engine.dispose()

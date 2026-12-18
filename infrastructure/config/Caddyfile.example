@@ -1,30 +1,58 @@
 {
-    admin off
-    auto_https disable_redirects
+	admin off
+	auto_https disable_redirects
 
-    servers {
-        protocols h1 h2
-    }
+	servers {
+		protocols h1 h2
+
+		timeouts {
+			read_header 10s
+			read_body 15s
+			write 60s
+			idle 60s
+		}
+
+		max_header_size 16KB
+	}
 }
 
 ata.bracketsoftware.dev {
-    tls /etc/caddy/tls/ata.bracketsoftware.dev/fullchain.pem /etc/caddy/tls/ata.bracketsoftware.dev/privkey.pem
+	tls /etc/caddy/tls/ata.bracketsoftware.dev/fullchain.pem /etc/caddy/tls/ata.bracketsoftware.dev/privkey.pem
 
-    basic_auth {
-        {$ATA_AUTH_USERNAME} {$ATA_AUTH_PASSWORD_HASH}
-    }
+	@blocked_methods {
+		not method GET HEAD
+	}
 
-    reverse_proxy 127.0.0.1:8080 {
-        header_up -Authorization
-    }
+	respond @blocked_methods "Method not allowed" 405
 
-    header {
-        Strict-Transport-Security "max-age=31536000"
-        -Server
-    }
+	@request_body {
+		header_regexp Content-Length ^[1-9][0-9]*$
+	}
 
-    log {
-        output stdout
-        format json
-    }
+	respond @request_body "Request body not allowed" 400
+
+	@transfer_encoded {
+		header Transfer-Encoding *
+	}
+
+	respond @transfer_encoded "Request body not allowed" 400
+
+	reverse_proxy 127.0.0.1:8080 {
+		header_up -Authorization
+
+		transport http {
+			dial_timeout 5s
+			response_header_timeout 30s
+		}
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+
+	log {
+		output stdout
+		format json
+	}
 }

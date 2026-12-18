@@ -39,4 +39,3 @@ export interface TelemetryMetrics {
   afr: MetricStatistics;
   coolant_temp: MetricStatistics;
 }
-

@@ -18,15 +18,32 @@ class DatalogRepository:
 
         return datalog
 
-    def get_by_id(self, datalog_id: int) -> DatalogModel | None:
-        """Retrieve a datalog by its primary key."""
+    def get_by_id(
+        self,
+        datalog_id: int,
+        *,
+        public_only: bool = False,
+    ) -> DatalogModel | None:
+        """Retrieve a datalog by ID with optional visibility filtering."""
+
         statement = select(DatalogModel).where(DatalogModel.id == datalog_id)
+
+        if public_only:
+            statement = statement.where(DatalogModel.is_public.is_(True))
 
         return self.session.scalar(statement)
 
-    def get_all(self) -> list[DatalogModel]:
-        """Retrieve all datalogs."""
+    def get_all(
+        self,
+        *,
+        public_only: bool = False,
+    ) -> list[DatalogModel]:
+        """Retrieve datalogs with optional visibility filtering."""
+
         statement = select(DatalogModel)
+
+        if public_only:
+            statement = statement.where(DatalogModel.is_public.is_(True))
 
         return list(self.session.scalars(statement))
 

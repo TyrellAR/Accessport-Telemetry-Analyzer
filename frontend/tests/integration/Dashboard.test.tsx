@@ -15,6 +15,7 @@ import { createDeferred } from "../mocks/deferred";
 import { createTelemetryPage, createMetrics } from "../mocks/fixtures";
 
 import type { Datalog } from "../../src/types/datalog";
+import Dashboard from "../../src/pages/Dashboard";
 
 vi.mock("../../src/components/charts/TelemetryChart", () => ({
   TelemetryChart: () => <div data-testid="integration-chart" />,
@@ -43,6 +44,60 @@ async function selectFirstDatalog(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe("Dashboard integration", () => {
+  it("hides administrative controls in public mode", async () => {
+    const backend = createDashboardHandlers();
+
+    server.use(...backend.handlers);
+
+    render(<Dashboard isAdmin={false} />);
+
+    const user = userEvent.setup();
+
+    expect(
+      await screen.findByRole("button", {
+        name: /first\.csv/i,
+      }),
+    ).toBeInTheDocument();
+
+    expect(
+      screen.queryByRole("button", { name: "Upload CSV" }),
+    ).not.toBeInTheDocument();
+
+    await selectFirstDatalog(user);
+
+    expect(
+      screen.queryByRole("button", { name: /delete/i }),
+    ).not.toBeInTheDocument();
+
+    expect(
+      await screen.findByRole("heading", {
+        name: "Engine RPM",
+      }),
+    ).toBeInTheDocument();
+
+    expect(await screen.findByTestId("integration-chart")).toBeInTheDocument();
+
+    expect(screen.getByRole("table")).toBeInTheDocument();
+  });
+
+  it("displays the public empty dataset message", async () => {
+    const backend = createDashboardHandlers([]);
+
+    server.use(...backend.handlers);
+
+    render(<Dashboard isAdmin={false} />);
+
+    expect(
+      await screen.findByText(
+        "No demonstration datalogs are currently available.",
+      ),
+    ).toBeInTheDocument();
+
+    expect(
+      screen.queryByRole("button", { name: "Upload CSV" }),
+    ).not.toBeInTheDocument();
+  });
+
   it("loads the application and available datalogs", async () => {
     const { requests } = renderDashboard();
 

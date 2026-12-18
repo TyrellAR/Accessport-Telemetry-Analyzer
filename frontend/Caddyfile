@@ -11,6 +11,8 @@
 	}
 
 	handle /api/* {
+		header Cache-Control "no-store"
+
 		request_body {
 			max_size 11534336
 		}

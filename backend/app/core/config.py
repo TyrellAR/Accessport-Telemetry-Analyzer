@@ -31,6 +31,9 @@ class Settings(BaseSettings):
 
     debug: bool = False
 
+    public_demo_mode: bool = False
+    admin_api_token: SecretStr | None = None
+
     database_url: SecretStr = SecretStr("sqlite:///./accessport_telemetry.db")
 
     database_echo: bool = False
@@ -60,6 +63,15 @@ class Settings(BaseSettings):
                 raise ValueError(
                     "Debug and database echo must be disabled in production"
                 )
+
+            if not self.public_demo_mode:
+                raise ValueError("Production requires public demo mode")
+
+            if (
+                self.admin_api_token is None
+                or len(self.admin_api_token.get_secret_value()) < 32
+            ):
+                raise ValueError("Production requires a strong admin API token")
 
         return self
 

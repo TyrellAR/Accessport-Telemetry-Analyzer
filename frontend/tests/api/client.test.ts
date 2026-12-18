@@ -1,9 +1,9 @@
 // @vitest-environment node
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { http, HttpResponse } from "msw";
 
-import { ApiError, apiGet, apiPostFile, apiDelete } from "../../src/api/client";
+import { ApiError, apiGet, apiPostFile, apiDelete, setAdminToken } from "../../src/api/client";
 
 import { API_URL, server } from "../mocks/server";
 
@@ -253,5 +253,58 @@ describe("apiDelete", () => {
       status: 400,
       message: "Delete request failed: 400",
     });
+  });
+});
+
+describe("Administrative authorization", () => {
+  it("sends the administrative token and clears it after exit", async () => {
+    const token = "test-admin-token";
+    const authorizationHeaders: (string | null)[] = [];
+
+    vi.stubGlobal("window", {
+      location: {
+        origin: new URL(API_URL).origin,
+      },
+    });
+
+    server.use(
+      http.get(`${API_URL}/test`, ({ request }) => {
+        authorizationHeaders.push(request.headers.get("Authorization"));
+
+        return HttpResponse.json({ success: true });
+      }),
+    );
+
+    try {
+      setAdminToken(token);
+      await apiGet("/test");
+
+      setAdminToken(null);
+      await apiGet("/test");
+
+      expect(authorizationHeaders).toEqual([`Bearer ${token}`, null]);
+    } finally {
+      setAdminToken(null);
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("rejects sending administrative tokens across origins", async () => {
+    vi.stubGlobal("window", {
+      location: {
+        origin: "https://untrusted.example",
+      },
+    });
+
+    try {
+      setAdminToken("test-admin-token");
+
+      await expect(apiGet("/test")).rejects.toThrow(
+        "Administrative requests must be same-origin.",
+      );
+    } finally {
+      setAdminToken(null);
+      vi.unstubAllGlobals();
+    }
   });
 });

@@ -23,7 +23,7 @@ def test_get_metrics_returns_statistics():
 
     assert result == expected_metrics
 
-    repository.get_by_id.assert_called_once_with(1)
+    repository.get_by_id.assert_called_once_with(1, public_only=False)
     repository.get_telemetry_statistics.assert_called_once_with(1)
 
 
@@ -38,5 +38,26 @@ def test_get_metrics_return_none_when_datalog_not_found():
 
     assert result is None
 
-    repository.get_by_id.assert_called_once_with(999)
+    repository.get_by_id.assert_called_once_with(999, public_only=False)
+    repository.get_telemetry_statistics.assert_not_called()
+
+
+def test_get_metrics_respects_public_visibility():
+    repository = Mock()
+    repository.get_by_id.return_value = None
+
+    service = TelemetryMetricsServices(repository)
+
+    result = service.get_metrics(
+        1,
+        public_only=True,
+    )
+
+    assert result is None
+
+    repository.get_by_id.assert_called_once_with(
+        1,
+        public_only=True,
+    )
+
     repository.get_telemetry_statistics.assert_not_called()

@@ -23,7 +23,13 @@ const TelemetryVisualization = lazy(() =>
 const DEFAULT_PAGE_SIZE = 100;
 const INITIAL_OFFSET = 0;
 
-export default function Dashboard() {
+interface DashboardProps {
+  isAdmin?: boolean;
+}
+
+export default function Dashboard({
+  isAdmin = import.meta.env.DEV || import.meta.env.MODE === "test",
+}: DashboardProps) {
   const { datalogs, loading, error, refresh } = useDatalogs();
 
   const { upload, uploading, error: uploadError } = useUploadDatalog();
@@ -134,7 +140,7 @@ export default function Dashboard() {
   async function handleUpload(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    if (!selectedFile || mutationRef.current || isMutationPending) {
+    if (!isAdmin || !selectedFile || mutationRef.current || isMutationPending) {
       return;
     }
 
@@ -163,7 +169,12 @@ export default function Dashboard() {
   }
 
   async function handleDeleteDatalog() {
-    if (selectedDatalog === null || mutationRef.current || isMutationPending) {
+    if (
+      !isAdmin ||
+      selectedDatalog === null ||
+      mutationRef.current ||
+      isMutationPending
+    ) {
       return;
     }
 
@@ -220,7 +231,11 @@ export default function Dashboard() {
               onRetry={() => refresh()}
             />
           ) : datalogs.length === 0 ? (
-            <p>No datalogs uploaded yet.</p>
+            <p>
+              {isAdmin
+                ? "No datalogs uploaded yet."
+                : "No demonstration datalogs are currently available."}
+            </p>
           ) : (
             <ul className="datalog-list">
               {datalogs.map((datalog) => (
@@ -249,37 +264,41 @@ export default function Dashboard() {
       {/* Main dashboard content */}
       <div className="dashboard-content">
         {/* Upload Datalog */}
-        <section className="dashboard-panel">
-          <h2>Upload Datalog</h2>
+        {isAdmin && (
+          <section className="dashboard-panel">
+            <h2>Upload Datalog</h2>
 
-          <form className="upload-form" onSubmit={handleUpload}>
-            <label htmlFor="datalog-file" className="visually-hidden">
-              Select a COBB Accessport CSV datalog
-            </label>
+            <form className="upload-form" onSubmit={handleUpload}>
+              <label htmlFor="datalog-file" className="visually-hidden">
+                Select a COBB Accessport CSV datalog
+              </label>
 
-            <input
-              id="datalog-file"
-              ref={fileInputRef}
-              type="file"
-              accept=".csv,text/csv"
-              disabled={isMutationPending}
-              onChange={(event) => {
-                setSelectedFile(event.target.files?.[0] ?? null);
-                setUploadSuccess(false);
-              }}
-            />
+              <input
+                id="datalog-file"
+                ref={fileInputRef}
+                type="file"
+                accept=".csv,text/csv"
+                disabled={isMutationPending}
+                onChange={(event) => {
+                  setSelectedFile(event.target.files?.[0] ?? null);
+                  setUploadSuccess(false);
+                }}
+              />
 
-            <button
-              type="submit"
-              disabled={!selectedFile || isMutationPending}
-            >
-              {uploading ? "Uploading..." : "Upload CSV"}
-            </button>
-          </form>
-          {uploadError && <p role="alert">Upload error: {uploadError}</p>}
+              <button
+                type="submit"
+                disabled={!selectedFile || isMutationPending}
+              >
+                {uploading ? "Uploading..." : "Upload CSV"}
+              </button>
+            </form>
+            {uploadError && <p role="alert">Upload error: {uploadError}</p>}
 
-          {uploadSuccess && <p role="status">Datalog uploaded successfully.</p>}
-        </section>
+            {uploadSuccess && (
+              <p role="status">Datalog uploaded successfully.</p>
+            )}
+          </section>
+        )}
 
         <section className="dashboard-panel">
           <h2>Selected Datalog</h2>
@@ -293,15 +312,16 @@ export default function Dashboard() {
 
                 <p>Ready for telemetry analysis.</p>
               </div>
-
-              <button
-                className="delete-datalog-button"
-                type="button"
-                onClick={handleDeleteDatalog}
-                disabled={isMutationPending}
-              >
-                {deleting ? "Deleting..." : "Delete datalog"}
-              </button>
+              {isAdmin && (
+                <button
+                  className="delete-datalog-button"
+                  type="button"
+                  onClick={handleDeleteDatalog}
+                  disabled={isMutationPending}
+                >
+                  {deleting ? "Deleting..." : "Delete datalog"}
+                </button>
+              )}
             </div>
           ) : (
             <p>Select a datalog to view its details.</p>

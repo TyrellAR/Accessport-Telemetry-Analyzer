@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from backend.app.api.datalog import router as datalog_router
 from backend.app.core.config import get_settings
+from backend.app.core.rate_limit import RateLimitMiddleware
 from backend.app.database.database import get_db
 
 settings = get_settings()
@@ -18,7 +19,16 @@ app = FastAPI(
     description="API for analyzing vehicle telemetry data",
     version=settings.app_version,
     debug=settings.debug,
+    docs_url=(None if settings.app_env == "production" else "/docs"),
+    redoc_url=(None if settings.app_env == "production" else "/redoc"),
+    openapi_url=(None if settings.app_env == "production" else "/openapi.json"),
 )
+if settings.public_demo_mode:
+    app.add_middleware(
+        RateLimitMiddleware,
+        rate=20,
+        capacity=40,
+    )
 
 app.include_router(datalog_router)
 
