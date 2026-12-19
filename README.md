@@ -456,7 +456,7 @@ This application is intended for data analysis and visualization. Telemetry obse
 
 ## License
 
-Personal software engineering portfolio project. A formal open-source license may be added in the future.
+Personal software engineering portfolio project. The original protected contributions are proprietary. See the [rights notice](LICENSE). Third-party materials retain their applicable licenses and notices. No general open-source license is granted.
 
 ## Author
 
